@@ -49,7 +49,7 @@ commit CI tested (`head_sha`) for amd64 and arm64 and pushes it to Docker Hub as
 
 | Measure | Effect |
 |---|---|
-| **Maven Wrapper** (`mvnw`, Maven 3.10.1 pinned in `.mvn/wrapper`) | same Maven everywhere, nothing to install |
+| **Maven Wrapper** (`mvnw`, Maven version pinned in `.mvn/wrapper`) | same Maven everywhere, nothing to install |
 | **JDK 25** pinned in `pom.xml` (`java.version`), the workflows and the Docker images | same compiler and runtime in CI, locally and in the container |
 | **Dependency versions** managed by the Spring Boot parent; test stack and plugins pinned explicitly; no version ranges | the dependency tree changes only through a commit |
 | **Ephemeral runners** (`ubuntu-latest`) | every run starts clean: no state left by earlier builds ("works on my machine") |
