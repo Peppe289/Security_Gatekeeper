@@ -16,6 +16,15 @@ public final class Sha256 {
 
     private static final HexFormat HEX = HexFormat.of();
 
+    /**
+     * One digest per thread, reused: looking the provider up with {@code getInstance} on every
+     * call took about 40% of the time of hashing an API key (JMH, see benchmarking.md).
+     * {@code digest()} resets the digest, so each call starts from a clean state.
+     * A lambda, not the method reference {@code Sha256::newDigest}: OpenJML 21.0.29's runtime
+     * assertion checker crashes on the latter (NullPointerException in its compiler).
+     */
+    private static final ThreadLocal<MessageDigest> DIGEST = ThreadLocal.withInitial(() -> newDigest());
+
     private Sha256() {
     }
 
@@ -30,9 +39,9 @@ public final class Sha256 {
       @   ensures \result != null && \result.length() == HEX_LENGTH;
       @ pure
       @*/
-    //@ skipesc // body relies on MessageDigest and HexFormat, which have no usable JML specification; covered by Sha256Test
+    //@ skipesc // body relies on MessageDigest, ThreadLocal and HexFormat, which have no usable JML specification; covered by Sha256Test
     public static String hex(String input) {
-        return HEX.formatHex(newDigest().digest(input.getBytes(StandardCharsets.UTF_8)));
+        return HEX.formatHex(DIGEST.get().digest(input.getBytes(StandardCharsets.UTF_8)));
     }
 
     /**
