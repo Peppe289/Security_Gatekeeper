@@ -122,6 +122,7 @@ the image needs BuildKit (the `buildx` plugin): the classic builder is not suppo
 ./mvnw -Pmutation verify                # adds PiTest mutation testing on the core package
 ./mvnw -Pmutation-all test-compile org.pitest:pitest-maven:mutationCoverage  # whole-project mutation campaign (analysis)
 ./mvnw -Pbenchmark -DskipTests verify   # JMH benchmarks
+./mvnw -Pbenchmark,amber -DskipTests verify -Djmh.args=AmberWarmupBenchmark  # AMBER dynamic warm-up (setup: `amber` profile in pom.xml)
 ```
 
 ### Testing
@@ -264,11 +265,11 @@ Markdown file of at most 5,000 characters, linked from this README. Items marked
 - [x] At least three microbenchmarks (`TokenBucketBenchmark`)
 - [x] Warm-up, measurement and fork parameters configured
 - [x] Separate, manually triggered benchmark workflow (`benchmark.yml`)
-- [ ] Benchmarks for other performance-critical methods (audit chain, hashing, route resolution)
-- [ ] At least two test cases converted to benchmarks with JU2JMH
-- [ ] Warm-up phases configured with AMBER
-- [ ] Benchmarks run locally, results analysed and bottlenecks identified
-- [ ] [`benchmarking.md`](docs/benchmarking.md) report: methods and why, configuration, results, improvements
+- [x] Benchmarks for other performance-critical methods (audit chain, hashing, request pipeline, rate limiter)
+- [x] At least two test cases converted to benchmarks with JU2JMH (`Sha256Test`, `AuditChainTest`)
+- [x] Warm-up phases configured with AMBER (opt-in `-Pamber` profile)
+- [x] Benchmarks run locally, results analysed and bottlenecks identified (SHA-256 digest lookup, now reused per thread)
+- [x] [`benchmarking.md`](docs/benchmarking.md) report: methods and why, configuration, results, improvements
 
 ### Lab 7: Code security analysis on GitHub
 - [x] `.github/dependabot.yml` with weekly updates (Maven, Docker, GitHub Actions)
