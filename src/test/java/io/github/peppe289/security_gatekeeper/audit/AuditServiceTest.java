@@ -257,7 +257,7 @@ class AuditServiceTest {
         }
 
         @Test
-        void failedBatchIsRetriedUntilTheDatabaseAcceptsIt() {
+        void failedBatchIsRetriedUntilTheDatabaseAcceptsIt() throws InterruptedException {
             doThrow(new DataAccessResourceFailureException("down"))
                     .doNothing()
                     .when(repository).insertBatch(eq(NODE), anyList());
@@ -267,6 +267,8 @@ class AuditServiceTest {
             List<AuditRecord> attempts = inserted(2);
 
             assertEquals(attempts.get(0).getHash(), attempts.get(1).getHash(), "the same record is retried");
+            // The counter is updated after insertBatch returns: wait for it, then check it is exact.
+            awaitPersisted(audit, 1);
             assertEquals(1, audit.stats().persisted());
         }
 
@@ -288,7 +290,7 @@ class AuditServiceTest {
         }
 
         @Test
-        void collidingBatchAlreadyCommittedIsNotWrittenAgain() {
+        void collidingBatchAlreadyCommittedIsNotWrittenAgain() throws InterruptedException {
             // The commit succeeded but its acknowledgement was lost: the rows are ours.
             doThrow(new DuplicateKeyException("collision")).when(repository).insertBatch(eq(NODE), anyList());
             when(repository.contains(eq(NODE), any(AuditRecord.class))).thenReturn(true);
@@ -296,6 +298,8 @@ class AuditServiceTest {
             allow(audit, "/a");
 
             verify(repository, timeout(WAIT_MS)).contains(eq(NODE), any(AuditRecord.class));
+            // The counter is updated after contains() returns: wait for it, then check it is exact.
+            awaitPersisted(audit, 1);
             verify(repository, times(1)).insertBatch(eq(NODE), anyList());
             assertEquals(1, audit.stats().persisted());
         }
