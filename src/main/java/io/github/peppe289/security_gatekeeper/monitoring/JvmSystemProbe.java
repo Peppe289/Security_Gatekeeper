@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -43,8 +44,10 @@ public class JvmSystemProbe implements SystemProbe {
     private final MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
     private final Path netDev;
     private final Path meminfo;
-    private final Path cgroup;
+    private final Path cgroupDir;
 
+    /** Reads the real system files; the other constructors point the probe at test fixtures. */
+    @Autowired
     public JvmSystemProbe() {
         this(PROC_NET_DEV, PROC_MEMINFO, CGROUP);
     }
@@ -53,11 +56,11 @@ public class JvmSystemProbe implements SystemProbe {
         this(netDev, PROC_MEMINFO, CGROUP);
     }
 
-    JvmSystemProbe(Path netDev, Path meminfo, Path cgroup) {
+    JvmSystemProbe(Path netDev, Path meminfo, Path cgroupDir) {
         this.os = ManagementFactory.getPlatformMXBean(com.sun.management.OperatingSystemMXBean.class);
         this.netDev = netDev;
         this.meminfo = meminfo;
-        this.cgroup = cgroup;
+        this.cgroupDir = cgroupDir;
     }
 
     @Override
@@ -88,8 +91,8 @@ public class JvmSystemProbe implements SystemProbe {
     /** {@code {used, total}} without reclaimable cache, or {@code null} if not measurable here. */
     long[] readMemory() {
         try {
-            long[] container = containerMemory(readFirstLine(cgroup.resolve("memory.max")),
-                    readFirstLine(cgroup.resolve("memory.current")), readLines(cgroup.resolve("memory.stat")));
+            long[] container = containerMemory(readFirstLine(cgroupDir.resolve("memory.max")),
+                    readFirstLine(cgroupDir.resolve("memory.current")), readLines(cgroupDir.resolve("memory.stat")));
             return container != null ? container : hostMemory(readLines(meminfo));
         } catch (RuntimeException e) {
             return null;
