@@ -285,5 +285,5 @@ Markdown file of at most 5,000 characters, linked from this README. Items marked
 - [x] GitGuardian, Snyk and SonarQube Cloud integrated in the pipeline (`security.yml`)
 - [x] Accounts created and `GITGUARDIAN_API_KEY`, `SNYK_TOKEN`, `SONAR_TOKEN` configured *(GitHub)*
 - [x] Pipeline green with all three scanners active; Snyk findings fixed (PostgreSQL JDBC driver 42.7.14 → 42.7.15: 4 Critical, 3 High)
-- [ ] Pipeline results reviewed in the three dashboards
-- [ ] [`Security_and_Quality.md`](docs/Security_and_Quality.md) report: integration, findings, SonarQube metrics, lessons learned
+- [x] Pipeline results reviewed in the three dashboards: GitGuardian 2 incidents resolved as test credentials, SonarQube from D/C to A/A/A with 0 open issues, Snyk projects monitored
+- [x] [`Security_and_Quality.md`](docs/Security_and_Quality.md) report: integration, findings, SonarQube metrics, lessons learned
