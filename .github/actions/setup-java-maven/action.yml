@@ -1,0 +1,26 @@
+name: Set up Java and Maven cache
+description: >
+  JDK 25 (Temurin) and a cache of the Maven repository and wrapper. Unlike setup-java's own
+  cache, a change to pom.xml restores the previous cache and downloads only what changed,
+  instead of fetching everything from Maven Central again (which rate-limits with HTTP 429).
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '25'
+
+    # One cache per job: each job resolves different plugins (PiTest, Sonar, CodeQL's build…),
+    # and a shared key would only keep what the first job to finish saved. The fallbacks reuse
+    # this job's latest cache, then any job's, when pom.xml or the wrapper changes.
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper
+        key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+        restore-keys: |
+          maven-${{ runner.os }}-${{ github.job }}-
+          maven-${{ runner.os }}-

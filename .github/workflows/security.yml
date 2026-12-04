@@ -92,12 +92,8 @@ jobs:
       - uses: actions/checkout@v7
         if: ${{ env.SNYK_TOKEN != '' }}
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/setup-java-maven
         if: ${{ env.SNYK_TOKEN != '' }}
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
 
       # Pinned to a release commit, not to the master branch; Dependabot keeps it updated.
       - uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
@@ -153,12 +149,8 @@ jobs:
         with:
           fetch-depth: 0          # full history for blame and new-code detection
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/setup-java-maven
         if: ${{ env.SONAR_TOKEN != '' }}
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
 
       - name: Cache SonarQube packages
         if: ${{ env.SONAR_TOKEN != '' }}

@@ -24,11 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
+      - uses: ./.github/actions/setup-java-maven
 
       # Unit + integration tests (Testcontainers uses the runner's Docker),
       # JaCoCo report and coverage gates (core and whole project).
@@ -104,11 +100,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
+      - uses: ./.github/actions/setup-java-maven
 
       # Fails the build below the threshold set in pom.xml (pitest.mutation.threshold).
       - name: PiTest on the core package
