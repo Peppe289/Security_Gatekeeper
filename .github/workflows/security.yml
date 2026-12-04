@@ -108,11 +108,13 @@ jobs:
         if: ${{ env.SNYK_TOKEN != '' }}
         run: snyk test --file=pom.xml --severity-threshold=high
 
+      # The image is scanned even when the dependency scan fails, so one run reports both;
+      # the job still fails if either scan does.
       - uses: docker/setup-buildx-action@v4
-        if: ${{ env.SNYK_TOKEN != '' }}
+        if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
 
       - name: Build image
-        if: ${{ env.SNYK_TOKEN != '' }}
+        if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -122,7 +124,7 @@ jobs:
 
       # Base image (Alpine + JRE) and the packaged application.
       - name: Snyk container
-        if: ${{ env.SNYK_TOKEN != '' }}
+        if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
         run: snyk container test security-gatekeeper:scan --file=Dockerfile --severity-threshold=high
 
   sonar:
