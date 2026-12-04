@@ -38,6 +38,9 @@ public class RouteRepository {
         return insert(p, " ON CONFLICT (prefix) DO NOTHING") == 1;
     }
 
+    // The only concatenated parts are COLUMNS and a suffix chosen in this class ("" or the ON
+    // CONFLICT clause); every value is a bound parameter (S2077).
+    @SuppressWarnings("java:S2077")
     private int insert(RoutePolicy p, String suffix) {
         return jdbc.sql("INSERT INTO routes (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?)" + suffix)
                 .params(p.getPrefix(), p.getTargetUrl(), p.isEnabled(), p.getApiKeyHash(),

@@ -122,6 +122,9 @@ public class RouteService implements SmartInitializingSingleton {
         return updated;
     }
 
+    // The prefix is logged only after isValidPrefix accepted it (lower-case letters, digits, '-'), which
+    // the taint analysis does not recognise as a sanitizer (S5145).
+    @SuppressWarnings("javasecurity:S5145")
     public void delete(String prefix) {
         // Validated first: the prefix comes from the URL and is written to the log below.
         if (!RoutePolicy.isValidPrefix(prefix) || !repository.delete(prefix)) {

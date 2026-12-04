@@ -80,6 +80,9 @@ public class DashboardController {
         return "dashboard";
     }
 
+    // Post/Redirect/Get: every outcome redirects to the panel, the result travels as a flash
+    // attribute, so the method always returns the same view by design (S3516).
+    @SuppressWarnings("java:S3516")
     @PostMapping("/routes")
     public String createRoute(@Valid @ModelAttribute("routeForm") RouteForm form, BindingResult binding,
                               RedirectAttributes redirect) {

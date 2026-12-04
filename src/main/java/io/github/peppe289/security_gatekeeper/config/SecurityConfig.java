@@ -76,6 +76,7 @@ public class SecurityConfig {
      */
     @Bean
     @Order(2)
+    @SuppressWarnings("java:S4502") // see above; the admin chain keeps CSRF protection
     SecurityFilterChain proxyChain(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .csrf(AbstractHttpConfigurer::disable)

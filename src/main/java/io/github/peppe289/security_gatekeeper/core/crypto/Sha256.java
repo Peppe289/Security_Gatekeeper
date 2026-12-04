@@ -22,7 +22,10 @@ public final class Sha256 {
      * {@code digest()} resets the digest, so each call starts from a clean state.
      * A lambda, not the method reference {@code Sha256::newDigest}: OpenJML 21.0.29's runtime
      * assertion checker crashes on the latter (NullPointerException in its compiler).
+     * Never removed on purpose (S5164): the value is a small JDK object, so it pins no application
+     * class loader, and keeping it for the thread's life is the point.
      */
+    @SuppressWarnings("java:S5164")
     private static final ThreadLocal<MessageDigest> DIGEST = ThreadLocal.withInitial(() -> newDigest());
 
     private Sha256() {

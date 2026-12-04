@@ -243,6 +243,10 @@ public class AuditService implements SmartLifecycle {
         return WebServerApplicationContext.START_STOP_LIFECYCLE_PHASE - 1;
     }
 
+    // The interrupt is stop()'s wake-up call, sent after `running` is cleared, so it is handled
+    // by the loop condition. This is the top of a private thread: no caller needs the flag, and
+    // restoring it here would make poll() throw at once, spinning if the interrupt came early.
+    @SuppressWarnings("java:S2142")
     private void writeLoop() {
         List<AuditEvent> events = new ArrayList<>(batchSize);
         while (running || !queue.isEmpty()) {
@@ -346,6 +350,8 @@ public class AuditService implements SmartLifecycle {
         }
     }
 
+    // An interrupt means stop(): it is turned into `false`, which makes the caller give up.
+    @SuppressWarnings("java:S2142")
     private boolean sleep(Duration d) {
         if (!running) {
             return false;
