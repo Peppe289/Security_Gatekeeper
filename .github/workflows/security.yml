@@ -127,6 +127,15 @@ jobs:
         if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
         run: snyk container test security-gatekeeper:scan --file=Dockerfile --severity-threshold=high
 
+      # Snapshot of master on the Snyk dashboard, which then also alerts on vulnerabilities
+      # published later. `test` above is the gate; `monitor` only records, so it runs whatever
+      # the gate said, and never for pull requests (they would overwrite master's snapshot).
+      - name: Snyk monitor
+        if: ${{ !cancelled() && env.SNYK_TOKEN != '' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+        run: |
+          snyk monitor --file=pom.xml --project-name=security-gatekeeper
+          snyk container monitor security-gatekeeper:scan --file=Dockerfile --project-name=security-gatekeeper-image
+
   sonar:
     name: Code quality (SonarQube Cloud)
     runs-on: ubuntu-latest
