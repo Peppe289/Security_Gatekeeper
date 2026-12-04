@@ -72,7 +72,7 @@ jobs:
 
       - name: ggshield
         if: ${{ env.GITGUARDIAN_API_KEY != '' }}
-        uses: GitGuardian/ggshield-action@v1
+        uses: GitGuardian/ggshield-action@60b8b0ad58c307757756e0aa127e23170ef73c2f # v1.57.0
         env:
           GITHUB_PUSH_BEFORE_SHA: ${{ github.event.before }}
           GITHUB_PUSH_BASE_SHA: ${{ github.event.base }}
@@ -110,12 +110,12 @@ jobs:
 
       # The image is scanned even when the dependency scan fails, so one run reports both;
       # the job still fails if either scan does.
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
 
       - name: Build image
         if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           load: true
