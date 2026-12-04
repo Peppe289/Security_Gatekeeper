@@ -8,7 +8,7 @@ and software composition analysis of the dependencies, each with a quality gate.
 `.github/workflows/codeql-analysis.yml`:
 
 - **CodeQL** (`github/codeql-action` v4), language `java-kotlin`, **`security-and-quality`**
-  query suite (security queries plus maintainability and correctness ones).
+  query suite (security plus maintainability and correctness queries).
 - Manual build of the production code with the Maven Wrapper on JDK 25 (CodeQL supports Java
   up to 26); test code is not analysed, it is not shipped.
 - Runs on push and pull request to `master`, **weekly** (new queries can flag unchanged
@@ -19,7 +19,7 @@ and software composition analysis of the dependencies, each with a quality gate.
 
 - **Secret scanning** and **push protection** are enabled (verified through the API): a push
   containing a known token format is blocked before it reaches the repository.
-- Secrets never live in files: `.env` is git- and docker-ignored, compose reads
+- Secrets never live in files: `.env` is git- and docker-ignored; compose reads
   `${VAR:?…}` and refuses to start without them, CI secrets are repository secrets.
 - No custom pattern yet. Candidate: the gateway's own API keys (`gk_` + 43 base64url
   characters), so a leaked route key would be caught too.
@@ -43,7 +43,7 @@ requests the maintainer's review. Dependabot **alerts** and **security updates**
 | Tests, coverage, mutation | `ci.yml` | see `CICD.md` |
 
 Both gates query the alerts API, so an alert **dismissed with a written reason** no longer
-blocks, while the raw analysis would. The lab example counts *every* Dependabot alert, closed
+blocks. The lab example counts *every* Dependabot alert, closed
 ones included, and suggests write permissions; here the token only has
 `vulnerability-alerts: read`. Images are published only after CI is green.
 
@@ -68,21 +68,21 @@ reporting (enabled), coordinated disclosure within 90 days, advisory and CVE thr
 
 | Source | Found | Outcome |
 |---|---|---|
-| Code scanning | **11**: 2 Critical, 2 High, 1 Medium, 6 quality (1 warning, 5 notes) | 8 fixed, 3 dismissed, **0 open** |
+| Code scanning | **12**: 2 Critical, 2 High, 1 Medium, 7 quality (1 warning, 6 notes) | 9 fixed, 3 dismissed, **0 open** |
 | Secret scanning | **0** | — |
 | Dependabot alerts | **0** | 3 update PRs merged the day they were opened |
 
-**Time to remediate**: first analysis at 14:59 UTC, the 8 fixes verified by the next analysis
+**Time to remediate**: first analysis at 14:59 UTC, 8 fixes verified by the next analysis
 at 15:10 (**11 minutes**), the 3 dismissals at 15:13.
 
 - **Fixed**: password written to the log (High) → now required; log injection (Medium) →
   prefix validated before use; 6 quality findings → defensive parsing, no one-shot
-  `SecureRandom`.
+  `SecureRandom`; later, a deprecated call after Spring Boot 4.2 → `JdbcClient` batch.
 - **Dismissed as by design** (static analysis cannot know the application): *SSRF* in the
   forwarder (Critical, 2 locations), since forwarding to the admin-configured upstream is the
   product's purpose; the client controls only path and query, and `requireSameOrigin` now
   rejects any other scheme, host or port. *CSRF disabled* (High) only on the proxy chain,
   where requests carry no gateway credential.
 
-The dismissed alerts are classic static-analysis false positives: each rule is right in
-general, but it ignores what a reverse proxy is for.
+The dismissed alerts are classic false positives: each rule is right in general, but it
+ignores what a reverse proxy is for.

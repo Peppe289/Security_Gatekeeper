@@ -274,7 +274,7 @@ Markdown file of at most 5,000 characters, linked from this README. Items marked
 ### Lab 7: Code security analysis on GitHub
 - [x] `.github/dependabot.yml` with weekly updates (Maven, Docker, GitHub Actions)
 - [x] `.github/workflows/codeql-analysis.yml` (Java, `security-and-quality` queries)
-- [x] Code scanning enabled and its alerts reviewed: 11 found, 8 fixed in code, 3 dismissed as by design with a written reason *(GitHub)*
+- [x] Code scanning enabled and its alerts reviewed: 12 found, 9 fixed in code, 3 dismissed as by design with a written reason *(GitHub)*
 - [x] Secret scanning and push protection enabled *(GitHub)*, plus private vulnerability reporting and a [`SECURITY.md`](SECURITY.md) policy
 - [x] Reviewers and assignees for Dependabot pull requests (`CODEOWNERS` / `assignees`)
 - [x] CodeQL and a Dependabot-alert check integrated as CI quality gates
@@ -283,6 +283,7 @@ Markdown file of at most 5,000 characters, linked from this README. Items marked
 
 ### Lab 8: Secret scanning and vulnerability management
 - [x] GitGuardian, Snyk and SonarQube Cloud integrated in the pipeline (`security.yml`)
-- [ ] Accounts created and `GITGUARDIAN_API_KEY`, `SNYK_TOKEN`, `SONAR_TOKEN` configured *(GitHub)*
+- [x] Accounts created and `GITGUARDIAN_API_KEY`, `SNYK_TOKEN`, `SONAR_TOKEN` configured *(GitHub)*
+- [x] Pipeline green with all three scanners active; Snyk findings fixed (PostgreSQL JDBC driver 42.7.14 → 42.7.15: 4 Critical, 3 High)
 - [ ] Pipeline results reviewed in the three dashboards
 - [ ] [`Security_and_Quality.md`](docs/Security_and_Quality.md) report: integration, findings, SonarQube metrics, lessons learned
