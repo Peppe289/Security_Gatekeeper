@@ -27,8 +27,12 @@ env:
 jobs:
   push:
     name: Build and push to Docker Hub
-    # Only pushes to master, never pull requests (workflow_run would also fire for those).
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    # Only pushes to master of this repository, never pull requests (workflow_run would also fire
+    # for those, forks included): the checkout below runs no code that a fork could have written.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     env:
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
