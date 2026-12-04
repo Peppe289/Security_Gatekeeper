@@ -22,7 +22,8 @@ updates:
         update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
-    directory: /
+    # "/" covers .github/workflows; the local composite action needs its own entry.
+    directories: [/, /.github/actions/*]
     schedule:
       interval: weekly
     assignees: [Peppe289]
