@@ -37,6 +37,10 @@
         <!-- Test stack required by the course: newer than the versions managed by Spring Boot -->
         <junit-jupiter.version>6.1.3</junit-jupiter.version>
         <mockito.version>5.24.0</mockito.version>
+        <!-- Security fix: 42.7.14, managed by Spring Boot 4.2.0, has 4 Critical and 3 High
+             vulnerabilities reported by Snyk (SNYK-JAVA-ORGPOSTGRESQL-2291*, -2292*, -2294*,
+             -2295*). Remove once Spring Boot manages 42.7.15 or later. -->
+        <postgresql.version>42.7.15</postgresql.version>
         <!-- Set by JaCoCo's prepare-agent; empty when it does not run -->
         <argLine></argLine>
     </properties>
