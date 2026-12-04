@@ -53,7 +53,7 @@ jobs:
       - name: Install OpenJML
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          curl -fsSL -o /tmp/openjml.zip \
+          curl -fsSL --proto '=https' --tlsv1.2 -o /tmp/openjml.zip \
             "https://github.com/OpenJML/OpenJML/releases/download/${OPENJML_VERSION}/openjml-ubuntu-24.04-${OPENJML_VERSION}.zip"
           mkdir -p ~/openjml
           unzip -q /tmp/openjml.zip -d ~/openjml
@@ -113,7 +113,7 @@ jobs:
       - name: Install OpenJML
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          curl -fsSL -o /tmp/openjml.zip \
+          curl -fsSL --proto '=https' --tlsv1.2 -o /tmp/openjml.zip \
             "https://github.com/OpenJML/OpenJML/releases/download/${OPENJML_VERSION}/openjml-ubuntu-24.04-${OPENJML_VERSION}.zip"
           mkdir -p ~/openjml
           unzip -q /tmp/openjml.zip -d ~/openjml
