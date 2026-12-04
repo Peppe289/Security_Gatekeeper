@@ -32,7 +32,7 @@
         <jmh.version>1.37</jmh.version>
         <!-- JMH runtime; the `amber` profile swaps in AMBER's extended build -->
         <jmh.core.version>${jmh.version}</jmh.core.version>
-        <exec-maven-plugin.version>3.7.0</exec-maven-plugin.version>
+        <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
         <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
 
         <!-- Test stack required by the course: newer than the versions managed by Spring Boot -->
