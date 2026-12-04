@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -74,25 +75,19 @@ public class AuditRepository {
 
     /** Inserts a batch atomically: either every record is stored or none is. */
     public void insertBatch(String nodeId, List<SignedRecord> records) {
-        tx.executeWithoutResult(status -> jdbcTemplate.batchUpdate(
-                "INSERT INTO audit_log (node_id, " + COLUMNS + ", " + MAC_COLUMNS
-                        + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                records, records.size(), (ps, signed) -> {
-                    AuditRecord r = signed.record();
-                    ps.setString(1, nodeId);
-                    ps.setLong(2, r.getSequence());
-                    ps.setTimestamp(3, Timestamp.from(Instant.ofEpochMilli(r.getTimestampMillis())));
-                    ps.setString(4, r.getClientIp());
-                    ps.setString(5, r.getMethod());
-                    ps.setString(6, r.getPath());
-                    ps.setString(7, r.getRoutePrefix());
-                    ps.setString(8, r.getDecision());
-                    ps.setInt(9, r.getHttpStatus());
-                    ps.setString(10, r.getPreviousHash());
-                    ps.setString(11, r.getHash());
-                    ps.setString(12, signed.keyId());
-                    ps.setString(13, signed.mac());
-                }));
+        tx.executeWithoutResult(status -> {
+            JdbcClient.BatchSpec batch = jdbc.sql("INSERT INTO audit_log (node_id, " + COLUMNS + ", "
+                    + MAC_COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").batch();
+            for (SignedRecord signed : records) {
+                AuditRecord r = signed.record();
+                // Arrays.asList, not List.of: a null is left to the NOT NULL constraints, as before.
+                batch.entry(Arrays.asList(nodeId, r.getSequence(),
+                        Timestamp.from(Instant.ofEpochMilli(r.getTimestampMillis())), r.getClientIp(),
+                        r.getMethod(), r.getPath(), r.getRoutePrefix(), r.getDecision(), r.getHttpStatus(),
+                        r.getPreviousHash(), r.getHash(), signed.keyId(), signed.mac()));
+            }
+            batch.update();
+        });
     }
 
     /** @return the newest records across all nodes, newest first */
