@@ -60,11 +60,10 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
 
         inFlight.enter();
         try {
-            ProxyOutcome outcome = pipeline.execute(exchange);
-            if (outcome instanceof ProxyOutcome.Forwarded forwarded) {
-                writeUpstreamResponse(forwarded.response(), response);
-            } else if (outcome instanceof ProxyOutcome.Rejected rejected) {
-                writeRejection(rejected, response);
+            // ProxyOutcome is sealed: the compiler checks that every kind of outcome is answered.
+            switch (pipeline.execute(exchange)) {
+                case ProxyOutcome.Forwarded forwarded -> writeUpstreamResponse(forwarded.response(), response);
+                case ProxyOutcome.Rejected rejected -> writeRejection(rejected, response);
             }
         } finally {
             inFlight.exit();
