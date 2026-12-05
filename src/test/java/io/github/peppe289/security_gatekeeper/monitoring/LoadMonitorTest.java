@@ -5,10 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.time.Clock;
+import io.github.peppe289.security_gatekeeper.support.MutableClock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,7 +17,7 @@ class LoadMonitorTest {
 
     private static final long GIB = 1L << 30;
 
-    private final MutableClock clock = new MutableClock();
+    private final MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
     private final InFlightRequests inFlight = new InFlightRequests();
     private final AtomicLong requests = new AtomicLong();
     private final AtomicInteger queued = new AtomicInteger();
@@ -165,29 +164,5 @@ class LoadMonitorTest {
         assertEquals("1.2 Gbit/s", LoadReport.bits(1.2e9));
         assertEquals("45 s", LoadReport.duration(Duration.ofSeconds(45)));
         assertEquals("15 min", LoadReport.duration(Duration.ofMinutes(15)));
-    }
-
-    private static final class MutableClock extends Clock {
-
-        private Instant now = Instant.parse("2026-01-01T00:00:00Z");
-
-        void advance(Duration d) {
-            now = now.plus(d);
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-
-        @Override
-        public java.time.ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(java.time.ZoneId zone) {
-            return this;
-        }
     }
 }

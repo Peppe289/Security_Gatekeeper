@@ -23,12 +23,11 @@ import io.github.peppe289.security_gatekeeper.config.GatewayProperties;
 import io.github.peppe289.security_gatekeeper.core.audit.AuditChain;
 import io.github.peppe289.security_gatekeeper.core.audit.AuditRecord;
 import io.github.peppe289.security_gatekeeper.core.routing.AccessDecision;
+import io.github.peppe289.security_gatekeeper.support.MutableClock;
 import io.github.peppe289.security_gatekeeper.support.TestProperties;
 import java.io.IOException;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -69,34 +68,6 @@ class AuditServiceTest {
         GatewayProperties properties = TestProperties.with(new GatewayProperties.Audit(queueCapacity, batchSize,
                 Duration.ofMillis(10), TestProperties.HMAC_KEY, List.of(), null, ANCHOR_INTERVAL));
         return new AuditService(repository, keys, anchors, clock, properties);
-    }
-
-    /** A clock the test moves forward explicitly. */
-    private static final class MutableClock extends Clock {
-        private volatile Instant now;
-
-        MutableClock(Instant start) {
-            now = start;
-        }
-
-        void advance(Duration d) {
-            now = now.plus(d);
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-
-        @Override
-        public ZoneOffset getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(java.time.ZoneId zone) {
-            return this;
-        }
     }
 
     /** Waits (without a fixed sleep) until the writer has persisted {@code n} records. */
