@@ -110,9 +110,10 @@
                 <span class="muted small" th:if="${t.measured}"
                       th:text="'avg ' + ${t.average} + ' · peak ' + ${t.peak}">avg · peak</span>
                 <svg class="spark" viewBox="0 0 240 56" role="img" focusable="false" th:if="${t.measured}"
-                     th:attr="aria-label=${t.description}">
+                     th:attr="viewBox=${t.viewBox()},aria-label=${t.description}">
                     <title th:text="${t.description}">trend</title>
-                    <line class="spark-base" x1="0" y1="51" x2="240" y2="51"/>
+                    <line class="spark-base" x1="0" y1="51" x2="240" y2="51"
+                          th:attr="x2=${t.width()},y1=${t.baselineY()},y2=${t.baselineY()}"/>
                     <polyline class="spark-line" th:attr="points=${t.points}"/>
                     <circle class="spark-dot" r="4" th:attr="cx=${t.lastX},cy=${t.lastY}"/>
                 </svg>

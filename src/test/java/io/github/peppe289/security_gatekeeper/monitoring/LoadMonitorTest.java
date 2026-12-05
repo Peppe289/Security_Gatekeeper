@@ -151,6 +151,10 @@ class LoadMonitorTest {
         assertEquals("0.0,51.0 240.0,5.0", cpu.points());
         assertEquals(240.0, cpu.lastX());
         assertEquals(5.0, cpu.lastY());
+        // The box the template draws in: zero sits on the baseline, 100% at the top padding.
+        assertEquals("0 0 240 56", cpu.viewBox());
+        assertEquals(240, cpu.width());
+        assertEquals(51.0, cpu.baselineY());
     }
 
     @Test

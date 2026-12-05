@@ -102,6 +102,22 @@ public record LoadReport(Instant sampledAt, Duration interval, Duration covered,
 
         public static final int SPARK_WIDTH = 240;
         public static final int SPARK_HEIGHT = 56;
+        /** Height of the zero line: the bottom of the space, minus the padding. */
+        static final double BASELINE_Y = SPARK_HEIGHT - SPARK_PADDING;
+
+        // Read by the template, so the SVG and the points share one coordinate space.
+
+        public String viewBox() {
+            return "0 0 " + SPARK_WIDTH + " " + SPARK_HEIGHT;
+        }
+
+        public int width() {
+            return SPARK_WIDTH;
+        }
+
+        public double baselineY() {
+            return BASELINE_Y;
+        }
     }
 
     /** Time span covered by the samples, for display (e.g. {@code 15 min}). */
@@ -214,7 +230,7 @@ public record LoadReport(Instant sampledAt, Duration interval, Duration covered,
             sum += v;
             count++;
             double x = n == 1 ? Trend.SPARK_WIDTH : (double) i * Trend.SPARK_WIDTH / (n - 1);
-            double y = Trend.SPARK_HEIGHT - SPARK_PADDING - Math.min(1, Math.max(0, v / top)) * usable;
+            double y = Trend.BASELINE_Y - Math.min(1, Math.max(0, v / top)) * usable;
             points.add(String.format(Locale.ROOT, "%.1f,%.1f", x, y));
             lastX = x;
             lastY = y;
