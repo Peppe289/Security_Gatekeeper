@@ -17,7 +17,8 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Gateway configuration, bound from {@code application.yml} and overridable
  * with environment variables (e.g. {@code GATEWAY_ADMIN_PASSWORD},
- * {@code GATEWAY_NODEID}). Every value has a safe default.
+ * {@code GATEWAY_NODEID}). Every value has a safe default, except the admin
+ * password and the audit HMAC key, which are required.
  */
 @Validated
 @ConfigurationProperties(prefix = "gateway")

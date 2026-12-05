@@ -5,6 +5,7 @@ import io.github.peppe289.security_gatekeeper.config.GatewayProperties;
 import io.github.peppe289.security_gatekeeper.core.audit.AuditChain;
 import io.github.peppe289.security_gatekeeper.core.audit.AuditRecord;
 import io.github.peppe289.security_gatekeeper.core.routing.AccessDecision;
+import io.github.peppe289.security_gatekeeper.core.routing.RoutePolicy;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
@@ -51,7 +52,6 @@ public class AuditService implements SmartLifecycle {
     static final int MAX_PATH_LENGTH = 512;
     static final int MAX_METHOD_LENGTH = 16;
     static final int MAX_IP_LENGTH = 45;
-    static final int MAX_PREFIX_LENGTH = 63;
     private static final Duration INITIAL_RETRY_BACKOFF = Duration.ofMillis(200);
     private static final Duration MAX_RETRY_BACKOFF = Duration.ofSeconds(30);
 
@@ -121,7 +121,7 @@ public class AuditService implements SmartLifecycle {
                        AccessDecision decision, int httpStatus) {
         counters.get(decision).increment();
         AuditEvent event = new AuditEvent(clock.millis(), clip(clientIp, MAX_IP_LENGTH),
-                clip(method, MAX_METHOD_LENGTH), truncatePath(path), clip(routePrefix, MAX_PREFIX_LENGTH),
+                clip(method, MAX_METHOD_LENGTH), truncatePath(path), clip(routePrefix, RoutePolicy.MAX_PREFIX_LENGTH),
                 decision, httpStatus);
         if (!queue.offer(event)) {
             dropped.increment();
@@ -190,9 +190,7 @@ public class AuditService implements SmartLifecycle {
 
     @Override
     public void start() {
-        chain = repository.findHead(nodeId)
-                .map(h -> new AuditChain(h.lastSequence() + 1, h.lastHash()))
-                .orElseGet(AuditChain::new);
+        chain = resumeChain();
         log.info("Audit chain for node '{}' resumed at sequence {} (signing key {})", nodeId,
                 chain.nextSequence(), keys.activeKeyId());
         if (anchors.isPersistent()) {
@@ -285,9 +283,7 @@ public class AuditService implements SmartLifecycle {
                         return;
                     }
                     // Someone else extended this node's chain: continue from the stored head.
-                    chain = repository.findHead(nodeId)
-                            .map(h -> new AuditChain(h.lastSequence() + 1, h.lastHash()))
-                            .orElseGet(AuditChain::new);
+                    chain = resumeChain();
                     records = appendToChain(events);
                     collided = false;
                 }
@@ -311,6 +307,13 @@ public class AuditService implements SmartLifecycle {
                 backoff = MAX_RETRY_BACKOFF;
             }
         }
+    }
+
+    /** The chain continued from this node's last stored record, or a new one if there is none. */
+    private AuditChain resumeChain() {
+        return repository.findHead(nodeId)
+                .map(h -> new AuditChain(h.lastSequence() + 1, h.lastHash()))
+                .orElseGet(AuditChain::new);
     }
 
     private List<SignedRecord> appendToChain(List<AuditEvent> events) {

@@ -28,8 +28,7 @@ import java.util.TreeMap;
 final class NodeVerifier {
 
     /** Outcome for one node; {@code problem} is {@code null} when the chain is valid. */
-    record Result(String nodeId, boolean valid, long checkedRecords, long firstInvalidSequence, String problem,
-                  int anchors) {
+    record Result(boolean valid, long checkedRecords, long firstInvalidSequence, String problem, int anchors) {
     }
 
     private final String nodeId;
@@ -94,7 +93,7 @@ final class NodeVerifier {
                         + anchors.lastKey() + ")");
             }
         }
-        return new Result(nodeId, problem == null, checked, firstInvalidSequence, problem, anchors.size());
+        return new Result(problem == null, checked, firstInvalidSequence, problem, anchors.size());
     }
 
     private boolean fail(long sequence, String reason) {
