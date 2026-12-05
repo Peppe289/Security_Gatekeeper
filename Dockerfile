@@ -7,8 +7,9 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN ./mvnw -B -q dependency:go-offline
 COPY src src
-# Tests run in CI / locally with Docker available (Testcontainers); the image build only packages.
-RUN ./mvnw -B -q -DskipTests package \
+# Tests run in CI / locally with Docker available (Testcontainers); the image build only packages,
+# so it does not even compile them (src/test is not in the build context, see .dockerignore).
+RUN ./mvnw -B -q -Dmaven.test.skip=true package \
  && java -Djarmode=tools -jar target/security_gatekeeper-*.jar extract --layers --launcher --destination extracted
 
 # ---- runtime -----------------------------------------------------------------------

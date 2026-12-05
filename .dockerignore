@@ -1,4 +1,6 @@
 target/
+# Not needed to build the image: a change to the tests alone keeps the cached layers.
+src/test/
 .idea/
 .vscode/
 *.iml

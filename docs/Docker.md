@@ -20,7 +20,7 @@ Anti-patterns avoided:
 | Rebuilding everything on each change | layer order + layered jar |
 | `latest` or floating base images | JDK/JRE 25 and `postgres:18-alpine` pinned; Dependabot proposes updates |
 | Secrets in the image | none: everything comes from the environment at run time |
-| Large or leaky build context | `.dockerignore` excludes `target/`, `.git`, IDE files and `.env` |
+| Large or leaky build context | `.dockerignore` excludes `target/`, `src/test`, `.git`, IDE files and `.env` |
 | No health information | `HEALTHCHECK` on the Actuator endpoint |
 | JVM ignoring container limits | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` |
 
