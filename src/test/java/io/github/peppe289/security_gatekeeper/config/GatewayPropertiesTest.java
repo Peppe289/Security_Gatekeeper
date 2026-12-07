@@ -36,13 +36,9 @@ class GatewayPropertiesTest {
 
     @ParameterizedTest
     @NullAndEmptySource
+    @ValueSource(strings = "   ")
     void withoutAnySecretTheAdminIsInvalid(String password) {
         assertEquals(Set.of("exactlyOneSecretSet"), violations(new GatewayProperties.Admin("admin", password, "")));
-    }
-
-    @Test
-    void blankPasswordIsInvalid() {
-        assertEquals(Set.of("passwordNotBlank"), violations(new GatewayProperties.Admin("admin", "   ", null)));
     }
 
     @Test

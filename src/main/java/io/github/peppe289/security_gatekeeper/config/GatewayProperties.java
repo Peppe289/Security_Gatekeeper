@@ -61,10 +61,11 @@ public record GatewayProperties(
             String passwordHash) {
 
         /** Slow, salted algorithms that work with the JDK alone: no {noop}, {MD5}, {SHA-256}... */
-        static final String STRONG_HASH = "\\{(bcrypt|pbkdf2(@SpringSecurity_v5_8)?)}\\S+";
+        private static final String STRONG_HASH = "\\{(bcrypt|pbkdf2(@SpringSecurity_v5_8)?)}\\S+";
 
         public Admin {
-            password = password == null || password.isEmpty() ? null : password;
+            // A blank password counts as none: never a password made of spaces.
+            password = password == null || password.isBlank() ? null : password;
             passwordHash = passwordHash == null || passwordHash.isBlank() ? null : passwordHash;
         }
 
@@ -72,11 +73,6 @@ public record GatewayProperties(
                 + "and gateway.admin.password-hash (GATEWAY_ADMIN_PASSWORD_HASH)")
         public boolean isExactlyOneSecretSet() {
             return (password == null) != (passwordHash == null);
-        }
-
-        @AssertTrue(message = "must not be blank")
-        public boolean isPasswordNotBlank() {
-            return password == null || !password.isBlank();
         }
 
         @Override

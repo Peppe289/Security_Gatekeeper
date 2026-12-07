@@ -37,7 +37,7 @@ public final class ProxyHeaders {
      * Set by the JDK HttpClient itself (setting them throws), rebuilt by us, or describing
      * the client in a way only a trusted proxy may (RFC 7239 and its de facto variants).
      */
-    static final Set<String> REQUEST_MANAGED = Set.of(
+    private static final Set<String> REQUEST_MANAGED = Set.of(
             "host", "content-length", "expect",
             "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-forwarded-prefix", "x-real-ip",
             "forwarded", "x-forwarded-port", "x-forwarded-ssl");

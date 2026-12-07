@@ -18,7 +18,7 @@ public final class TestProperties {
             new GatewayProperties.RateLimit(DEFAULT_BURST, DEFAULT_REFILL, 100_000, Duration.ofSeconds(60));
     public static final GatewayProperties.LoginThrottle LOGIN_THROTTLE =
             new GatewayProperties.LoginThrottle(5, Duration.ofSeconds(30));
-    public static final GatewayProperties.Admin ADMIN = new GatewayProperties.Admin("admin", "test-password", null);
+    private static final GatewayProperties.Admin ADMIN = new GatewayProperties.Admin("admin", "test-password", null);
     public static final GatewayProperties.Audit AUDIT = new GatewayProperties.Audit(50_000, 500,
             Duration.ofMillis(500), HMAC_KEY, List.of(), null, Duration.ofSeconds(60));
 

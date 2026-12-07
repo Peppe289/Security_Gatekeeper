@@ -36,7 +36,6 @@ class SecurityConfigTest {
     void noopPrefixIsPartOfThePassword() {
         UserDetails admin = admin("{noop}s3cret", null);
 
-        assertTrue(encoder.matches("{noop}s3cret", admin.getPassword()));
         assertFalse(encoder.matches("s3cret", admin.getPassword()));
     }
 

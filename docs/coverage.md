@@ -28,7 +28,7 @@ line whose branches were only partly taken as a *partial*, not as covered.
 | Scope | Lines | Branches |
 |---|---|---|
 | `core` (gate 95%) | 99.1% | 100% |
-| Whole project (gate 85% / 80%) | **97.2%** (1,530 lines) | **93.2%** (675 branches) |
+| Whole project (gate 85% / 80%) | **97.2%** (1,529 lines) | **93.1%** (671 branches) |
 | Methods / instructions | 98.3% | 97.3% |
 
 By package, branches are where the gaps are:
