@@ -38,20 +38,24 @@ public class AuditFilter implements GatewayFilter {
             record(exchange, AccessDecision.FORWARD_FAILED, 500);
             throw e;
         }
-        if (outcome instanceof ProxyOutcome.Forwarded forwarded) {
-            int upstreamStatus = forwarded.status();
-            return forwarded.whenDelivered(delivery -> record(exchange, decision(delivery),
-                    status(delivery, upstreamStatus)));
-        }
-        record(exchange, outcome.decision(), outcome.status());
-        return outcome;
+        return switch (outcome) {
+            case ProxyOutcome.Forwarded forwarded -> {
+                int upstreamStatus = forwarded.response().status();
+                yield forwarded.whenDelivered(delivery -> record(exchange, decision(delivery),
+                        status(delivery, upstreamStatus)));
+            }
+            case ProxyOutcome.Rejected rejected -> {
+                record(exchange, rejected.decision(), rejected.status());
+                yield rejected;
+            }
+        };
     }
 
     private void record(ProxyExchange exchange, AccessDecision decision, int status) {
         audit.record(exchange.clientIp(), exchange.method(), exchange.path(), exchange.routePrefix(), decision, status);
     }
 
-    static AccessDecision decision(ProxyOutcome.Delivery delivery) {
+    private static AccessDecision decision(ProxyOutcome.Delivery delivery) {
         return switch (delivery) {
             case COMPLETE -> AccessDecision.ALLOW;
             case CLIENT_GONE -> AccessDecision.CLIENT_ABORTED;
@@ -61,7 +65,7 @@ public class AuditFilter implements GatewayFilter {
     }
 
     /** The status the client actually received. */
-    static int status(ProxyOutcome.Delivery delivery, int upstreamStatus) {
+    private static int status(ProxyOutcome.Delivery delivery, int upstreamStatus) {
         return switch (delivery) {
             case COMPLETE, CLIENT_GONE, UPSTREAM_INTERRUPTED -> upstreamStatus;
             case UPSTREAM_FAILED -> AccessDecision.FORWARD_FAILED.httpStatus();

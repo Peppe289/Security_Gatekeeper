@@ -44,7 +44,7 @@ public class LoginThrottle {
         // filling it with proxied traffic from many addresses (new keys are refused once it is full).
         this.rateLimiter = new RateLimiterService(clock, properties);
         this.maxFailures = properties.loginThrottle().maxFailures();
-        this.nanosPerAttempt = Math.max(1, properties.loginThrottle().recovery().toNanos());
+        this.nanosPerAttempt = properties.loginThrottle().recovery().toNanos(); // at least 1 ms, validated
     }
 
     /**

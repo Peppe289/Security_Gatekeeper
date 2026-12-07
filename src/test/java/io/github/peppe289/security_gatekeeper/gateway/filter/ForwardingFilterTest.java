@@ -48,8 +48,6 @@ class ForwardingFilterTest {
 
         ProxyOutcome.Forwarded forwarded = assertInstanceOf(ProxyOutcome.Forwarded.class, outcome);
         assertSame(response, forwarded.response());
-        assertEquals(AccessDecision.ALLOW, outcome.decision());
-        assertEquals(418, outcome.status());
         // Terminal filter: there is nothing after it.
         verifyNoInteractions(chain);
     }

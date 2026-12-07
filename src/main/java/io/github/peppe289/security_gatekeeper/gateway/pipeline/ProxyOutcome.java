@@ -7,13 +7,10 @@ import java.util.function.Consumer;
 
 /**
  * Result of the pipeline: either the upstream response, or a rejection
- * produced by one of the filters.
+ * produced by one of the filters. Only a rejection has a decision at this point:
+ * a forwarded request's is known once its response has been delivered.
  */
 public sealed interface ProxyOutcome permits ProxyOutcome.Forwarded, ProxyOutcome.Rejected {
-
-    AccessDecision decision();
-
-    int status();
 
     /**
      * How a forwarded response reached the client. Known only once its body has been
@@ -49,16 +46,6 @@ public sealed interface ProxyOutcome permits ProxyOutcome.Forwarded, ProxyOutcom
         /** The same response, with {@code listener} also told how its delivery ended. */
         public Forwarded whenDelivered(Consumer<Delivery> listener) {
             return new Forwarded(response, onDelivered.andThen(listener));
-        }
-
-        @Override
-        public AccessDecision decision() {
-            return AccessDecision.ALLOW;
-        }
-
-        @Override
-        public int status() {
-            return response.status();
         }
     }
 

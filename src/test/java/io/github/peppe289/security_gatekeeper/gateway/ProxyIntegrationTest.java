@@ -2,9 +2,9 @@ package io.github.peppe289.security_gatekeeper.gateway;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.peppe289.security_gatekeeper.audit.AuditRepository;
 import io.github.peppe289.security_gatekeeper.audit.AuditService;
 import io.github.peppe289.security_gatekeeper.core.audit.AuditRecord;
 import io.github.peppe289.security_gatekeeper.route.RouteDefinition;
@@ -74,13 +74,17 @@ class ProxyIntegrationTest {
 
     /** The audit record of the (only) request to {@code prefix}, once the writer has persisted it. */
     private AuditRecord auditedRequest(String prefix) throws InterruptedException {
+        return storedAuditOf(prefix).record();
+    }
+
+    private AuditRepository.StoredRecord storedAuditOf(String prefix) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 5000;
         while (System.currentTimeMillis() < deadline) {
             var stored = audit.latest(200).stream()
                     .filter(s -> s.record().getRoutePrefix().equals(prefix))
                     .findFirst();
             if (stored.isPresent()) {
-                return stored.get().record();
+                return stored.get();
             }
             Thread.sleep(20);
         }
@@ -320,17 +324,9 @@ class ProxyIntegrationTest {
     @Test
     void requestsAreAuditedAndChainVerifies() throws Exception {
         String prefix = newRoute(upstream.url(), true, false, null, null);
-        long before = audit.stats().persisted();
         send(request("/" + prefix + "/audited?secret=token"));
-        long deadline = System.currentTimeMillis() + 5000;
-        while (audit.stats().persisted() <= before && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20);
-        }
-        var latest = audit.latest(200).stream()
-                .filter(s -> s.record().getRoutePrefix().equals(prefix))
-                .findFirst()
-                .orElse(null);
-        assertNotNull(latest);
+
+        AuditRepository.StoredRecord latest = storedAuditOf(prefix);
         assertEquals("/" + prefix + "/audited", latest.record().getPath(), "query string is not recorded");
         assertEquals("ALLOW", latest.record().getDecision());
         assertEquals(200, latest.record().getHttpStatus());

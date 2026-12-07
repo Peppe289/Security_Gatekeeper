@@ -1,6 +1,7 @@
 package io.github.peppe289.security_gatekeeper.gateway.filter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -49,7 +50,7 @@ class AccessFiltersTest {
         void disabledRouteAnswers503WithoutForwarding() {
             RoutePolicy disabled = Exchanges.route("svc", false, null, 10, 5);
 
-            ProxyOutcome outcome = filter.filter(Exchanges.resolved(disabled, Map.of()), chain);
+            ProxyOutcome.Rejected outcome = assertInstanceOf(ProxyOutcome.Rejected.class, filter.filter(Exchanges.resolved(disabled, Map.of()), chain));
 
             assertEquals(AccessDecision.ROUTE_DISABLED, outcome.decision());
             assertEquals(503, outcome.status());
@@ -82,7 +83,7 @@ class AccessFiltersTest {
 
         @Test
         void missingKeyAnswers401() {
-            ProxyOutcome outcome = filter.filter(Exchanges.resolved(protectedRoute, Map.of()), chain);
+            ProxyOutcome.Rejected outcome = assertInstanceOf(ProxyOutcome.Rejected.class, filter.filter(Exchanges.resolved(protectedRoute, Map.of()), chain));
 
             assertEquals(AccessDecision.API_KEY_MISSING, outcome.decision());
             assertEquals(401, outcome.status());
@@ -93,7 +94,7 @@ class AccessFiltersTest {
         void wrongKeyAnswers403() {
             ProxyExchange exchange = Exchanges.resolved(protectedRoute, Map.of("X-Api-Key", List.of(KEY + "x")));
 
-            ProxyOutcome outcome = filter.filter(exchange, chain);
+            ProxyOutcome.Rejected outcome = assertInstanceOf(ProxyOutcome.Rejected.class, filter.filter(exchange, chain));
 
             assertEquals(AccessDecision.API_KEY_INVALID, outcome.decision());
             assertEquals(403, outcome.status());

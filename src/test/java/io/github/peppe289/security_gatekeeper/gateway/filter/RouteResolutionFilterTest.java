@@ -1,6 +1,7 @@
 package io.github.peppe289.security_gatekeeper.gateway.filter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -60,7 +61,7 @@ class RouteResolutionFilterTest {
         when(routes.find("missing")).thenReturn(Optional.empty());
         ProxyExchange exchange = Exchanges.get("/missing/api");
 
-        ProxyOutcome outcome = filter.filter(exchange, chain);
+        ProxyOutcome.Rejected outcome = assertInstanceOf(ProxyOutcome.Rejected.class, filter.filter(exchange, chain));
 
         assertEquals(AccessDecision.ROUTE_NOT_FOUND, outcome.decision());
         assertEquals(404, outcome.status());
@@ -72,7 +73,7 @@ class RouteResolutionFilterTest {
     @ParameterizedTest
     @ValueSource(strings = {"/", "", "/UPPER/x", "/-dash/x", "/with.dot/x", "/%2e%2e/etc"})
     void malformedPrefixIsRejectedWithoutLookingItUp(String path) {
-        ProxyOutcome outcome = filter.filter(Exchanges.get(path), chain);
+        ProxyOutcome.Rejected outcome = assertInstanceOf(ProxyOutcome.Rejected.class, filter.filter(Exchanges.get(path), chain));
 
         assertEquals(AccessDecision.ROUTE_NOT_FOUND, outcome.decision());
         verifyNoInteractions(routes, chain);

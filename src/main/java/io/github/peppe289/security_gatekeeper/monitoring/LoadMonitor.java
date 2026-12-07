@@ -70,7 +70,7 @@ public class LoadMonitor {
         this.clock = clock;
         this.interval = interval;
         this.window = window;
-        this.maxSamples = (int) Math.max(1, window.toMillis() / Math.max(1, interval.toMillis()));
+        this.maxSamples = (int) Math.max(1, window.toMillis() / interval.toMillis()); // interval >= 1 ms, validated
     }
 
     /** Takes one sample. Called every {@code sample-interval} by the scheduler. */
