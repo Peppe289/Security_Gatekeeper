@@ -81,33 +81,6 @@ class RateLimiterServiceTest {
     }
 
     @Nested
-    class Exhaustion {
-
-        private final RateLimiterService limiter = limiter(100);
-
-        @Test
-        void unknownKeyIsNotExhausted() {
-            assertFalse(limiter.isExhausted("a"));
-        }
-
-        @Test
-        void bucketWithTokensLeftIsNotExhausted() {
-            acquire(limiter, "a");
-            assertFalse(limiter.isExhausted("a"));
-        }
-
-        @Test
-        void emptyBucketIsExhaustedUntilItRefills() {
-            acquire(limiter, "a");
-            acquire(limiter, "a");
-            assertTrue(limiter.isExhausted("a"));
-
-            now.addAndGet(PERIOD);
-            assertFalse(limiter.isExhausted("a"));
-        }
-    }
-
-    @Nested
     class Reset {
 
         private final RateLimiterService limiter = limiter(100);

@@ -176,7 +176,8 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
 - **FR-48** Destructive actions must ask for confirmation.
 - **FR-49** Times must be shown in the browser's time zone.
 - **FR-50** After 5 failed logins (default) from the same IP, further attempts are blocked:
-  one attempt is regained every 30 s. A successful login resets the counter.
+  one attempt is regained every 30 s. A successful login resets the counter. The limit
+  must also hold for attempts sent at the same time.
 - **FR-51** The administrator must be able to log out. Only one active session per user is
   allowed.
 

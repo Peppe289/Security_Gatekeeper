@@ -69,17 +69,6 @@ public class RateLimiterService {
         }
     }
 
-    /** @return {@code true} if a bucket exists for {@code key} and holds no token right now */
-    public boolean isExhausted(String key) {
-        TokenBucket bucket = buckets.get(key);
-        if (bucket == null) {
-            return false;
-        }
-        synchronized (bucket) {
-            return bucket.availableTokens(now(bucket)) == 0;
-        }
-    }
-
     public void reset(String key) {
         buckets.remove(key);
     }

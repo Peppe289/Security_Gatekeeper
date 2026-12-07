@@ -19,10 +19,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Brute-force protection for the admin login, built on the same token buckets
- * as the proxy (in a separate registry): every failed login from an IP
- * consumes a token; when the bucket is empty, login attempts from that IP are
- * redirected to {@code login?blocked} until it refills. A successful login
- * resets the bucket.
+ * as the proxy (in a separate registry): every login attempt from an IP
+ * consumes a token <em>before</em> the credentials are checked; when the bucket
+ * is empty, attempts from that IP are redirected to {@code login?blocked} until
+ * it refills. A successful login resets the bucket, so in effect only failures
+ * count.
+ *
+ * <p>Taking the token first is what makes the limit hold under concurrency:
+ * counting failures afterwards would let every attempt sent at the same time
+ * pass the check before any of them had failed.
  */
 @Component
 public class LoginThrottle {
@@ -42,15 +47,20 @@ public class LoginThrottle {
         this.nanosPerAttempt = Math.max(1, properties.loginThrottle().recovery().toNanos());
     }
 
-    public boolean isBlocked(String clientIp) {
-        return rateLimiter.isExhausted(KEY_PREFIX + clientIp);
+    /**
+     * Takes one login attempt from {@code clientIp}'s budget.
+     *
+     * @return {@code false} if the budget is used up: the attempt must not be processed
+     */
+    public boolean tryAttempt(String clientIp) {
+        return rateLimiter.tryAcquire(KEY_PREFIX + clientIp, maxFailures, nanosPerAttempt);
     }
 
+    /** The attempt already took its token in {@link #tryAttempt}: a failure only needs logging. */
     @EventListener
     public void onFailure(AuthenticationFailureBadCredentialsEvent event) {
         String ip = clientIp(event.getAuthentication().getDetails());
         if (ip != null) {
-            rateLimiter.tryAcquire(KEY_PREFIX + ip, maxFailures, nanosPerAttempt);
             log.warn("Failed admin login from {}", ip);
         }
     }
@@ -79,7 +89,7 @@ public class LoginThrottle {
             @Override
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                     throws ServletException, IOException {
-                if (isBlocked(request.getRemoteAddr())) {
+                if (!tryAttempt(request.getRemoteAddr())) {
                     response.sendRedirect(request.getContextPath() + loginProcessingPath + "?blocked");
                     return;
                 }

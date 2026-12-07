@@ -9,6 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.peppe289.security_gatekeeper.config.GatewayProperties;
 import io.github.peppe289.security_gatekeeper.support.TestProperties;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -47,65 +51,82 @@ class LoginThrottleTest {
         return auth;
     }
 
-    private void fail(String ip, long times) {
-        for (int i = 0; i < times; i++) {
+    /** Uses up {@code ip}'s budget with failed attempts. */
+    private void exhaust(String ip) {
+        for (int i = 0; i < MAX_FAILURES; i++) {
+            assertTrue(throttle.tryAttempt(ip));
             throttle.onFailure(new AuthenticationFailureBadCredentialsEvent(attempt(ip), new BadCredentialsException("x")));
         }
     }
 
     @Nested
-    class Blocking {
+    class Budget {
 
         @Test
-        void unknownClientIsNotBlocked() {
-            assertFalse(throttle.isBlocked(ATTACKER));
+        void unknownClientMayAttempt() {
+            assertTrue(throttle.tryAttempt(ATTACKER));
         }
 
         @Test
-        void oneFailureShortOfTheLimitIsNotBlocked() {
-            fail(ATTACKER, MAX_FAILURES - 1);
-            assertFalse(throttle.isBlocked(ATTACKER));
+        void usedUpBudgetBlocksOnlyThatClient() {
+            exhaust(ATTACKER);
+
+            assertFalse(throttle.tryAttempt(ATTACKER));
+            assertTrue(throttle.tryAttempt(OTHER));
         }
 
+        /** The bug this design fixes: failures counted afterwards let a parallel burst through. */
         @Test
-        void reachingTheLimitBlocksOnlyThatClient() {
-            fail(ATTACKER, MAX_FAILURES);
-
-            assertTrue(throttle.isBlocked(ATTACKER));
-            assertFalse(throttle.isBlocked(OTHER));
+        void simultaneousAttemptsCannotExceedTheBudget() throws Exception {
+            int attempts = 50;
+            CountDownLatch start = new CountDownLatch(1);
+            AtomicInteger allowed = new AtomicInteger();
+            try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+                for (int i = 0; i < attempts; i++) {
+                    pool.submit(() -> {
+                        start.await();
+                        if (throttle.tryAttempt(ATTACKER)) {
+                            allowed.incrementAndGet();
+                        }
+                        return null;
+                    });
+                }
+                start.countDown();
+            }
+            assertEquals(MAX_FAILURES, allowed.get());
         }
 
         @Test
         void oneAttemptIsAllowedAgainAfterTheRecoveryPeriod() {
-            fail(ATTACKER, MAX_FAILURES);
+            exhaust(ATTACKER);
 
             now.addAndGet(RECOVERY.toNanos() - 1);
-            assertTrue(throttle.isBlocked(ATTACKER));
+            assertFalse(throttle.tryAttempt(ATTACKER));
             now.addAndGet(1);
-            assertFalse(throttle.isBlocked(ATTACKER));
-
-            fail(ATTACKER, 1);
-            assertTrue(throttle.isBlocked(ATTACKER), "a single recovered attempt, not a new burst");
+            assertTrue(throttle.tryAttempt(ATTACKER));
+            assertFalse(throttle.tryAttempt(ATTACKER), "a single recovered attempt, not a new burst");
         }
 
         @Test
-        void successfulLoginClearsTheFailures() {
-            fail(ATTACKER, MAX_FAILURES);
+        void successfulLoginRestoresTheWholeBudget() {
+            exhaust(ATTACKER);
 
             throttle.onSuccess(new AuthenticationSuccessEvent(attempt(ATTACKER)));
 
-            assertFalse(throttle.isBlocked(ATTACKER));
+            for (int i = 0; i < MAX_FAILURES; i++) {
+                assertTrue(throttle.tryAttempt(ATTACKER));
+            }
         }
 
         @Test
         void eventsWithoutWebDetailsAreIgnored() {
+            exhaust(ATTACKER);
             UsernamePasswordAuthenticationToken noDetails = new UsernamePasswordAuthenticationToken("admin", "x");
-            for (int i = 0; i < MAX_FAILURES; i++) {
-                throttle.onFailure(new AuthenticationFailureBadCredentialsEvent(noDetails, new BadCredentialsException("x")));
-            }
+
+            throttle.onFailure(new AuthenticationFailureBadCredentialsEvent(noDetails, new BadCredentialsException("x")));
             throttle.onSuccess(new AuthenticationSuccessEvent(noDetails));
 
-            assertFalse(throttle.isBlocked(ATTACKER));
+            assertFalse(throttle.tryAttempt(ATTACKER), "no IP: nothing to reset");
         }
     }
 
@@ -130,8 +151,20 @@ class LoginThrottleTest {
         }
 
         @Test
+        void everyLoginPostTakesATokenUntilTheClientIsRedirected() throws Exception {
+            for (int i = 0; i < MAX_FAILURES; i++) {
+                assertNotNull(run("POST", LOGIN, ATTACKER).getRequest(), "attempt " + (i + 1));
+            }
+
+            MockFilterChain chain = run("POST", LOGIN, ATTACKER);
+
+            assertNull(chain.getRequest(), "the login must not be processed");
+            assertEquals(LOGIN + "?blocked", response.getRedirectedUrl());
+        }
+
+        @Test
         void blockedClientPostingTheLoginIsRedirected() throws Exception {
-            fail(ATTACKER, MAX_FAILURES);
+            exhaust(ATTACKER);
 
             MockFilterChain chain = run("POST", LOGIN, ATTACKER);
 
@@ -147,7 +180,7 @@ class LoginThrottleTest {
 
         @Test
         void otherRequestsOfABlockedClientAreNotFiltered() throws Exception {
-            fail(ATTACKER, MAX_FAILURES);
+            exhaust(ATTACKER);
 
             assertNotNull(run("GET", LOGIN, ATTACKER).getRequest(), "the login page itself stays visible");
             assertNotNull(run("POST", "/_gatekeeper/routes", ATTACKER).getRequest());
