@@ -113,7 +113,9 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
   returned to the client.
 - **FR-30** If the upstream is unreachable the gateway answers **502**; on timeout it
   answers **504**. If the request cannot be represented upstream (invalid URI, method or
-  header) it answers **400**.
+  header) it answers **400**. If the upstream fails while sending the body, the gateway
+  answers **502** if nothing has reached the client yet; otherwise it closes the connection
+  without ending the response, so a truncated body never looks complete.
 
 ### 2.6 Error responses
 

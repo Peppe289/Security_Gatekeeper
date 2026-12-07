@@ -1,5 +1,6 @@
 package io.github.peppe289.security_gatekeeper.gateway;
 
+import io.github.peppe289.security_gatekeeper.core.routing.AccessDecision;
 import io.github.peppe289.security_gatekeeper.gateway.forward.ForwardResponse;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.GatewayPipeline;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyExchange;
@@ -17,6 +18,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -36,6 +38,7 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
     public static final String ADMIN_PATH = "/_gatekeeper";
 
     private static final Logger log = LoggerFactory.getLogger(ProxyEntryFilter.class);
+    private static final int BUFFER_SIZE = 8192;
 
     private final GatewayPipeline pipeline;
     private final InFlightRequests inFlight;
@@ -70,14 +73,57 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
         }
     }
 
+    /**
+     * Streams the upstream response to the client. The two directions fail differently:
+     * <ul>
+     *   <li>the client went away: nothing is left to answer;</li>
+     *   <li>the upstream failed before the response was committed: the client gets a 502;</li>
+     *   <li>the upstream failed after: the connection is closed without ending the body, so
+     *       the client sees the response is incomplete. Returning normally would end it properly
+     *       (with chunked encoding, the final empty chunk) and a truncated body would look
+     *       complete.</li>
+     * </ul>
+     */
     private static void writeUpstreamResponse(ForwardResponse upstream, HttpServletResponse response) throws IOException {
         response.setStatus(upstream.status());
         upstream.headers().forEach((name, values) -> values.forEach(v -> response.addHeader(name, v)));
-        try (InputStream in = upstream.body(); OutputStream out = response.getOutputStream()) {
-            in.transferTo(out);
+        try (InputStream in = upstream.body()) {
+            OutputStream out = response.getOutputStream();
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int n;
+            while ((n = readUpstream(in, buffer)) >= 0) {
+                try {
+                    out.write(buffer, 0, n);
+                } catch (IOException e) {
+                    log.debug("Client went away mid-response: {}", e.toString());
+                    return;
+                }
+            }
+        } catch (UpstreamBodyException e) {
+            log.warn("Upstream failed mid-response: {}", e.getCause().toString());
+            if (response.isCommitted()) {
+                // Tomcat, the embedded server, handles this exception by skipping the error page
+                // (it would be appended to the partial body) and, the response being committed,
+                // closing the connection at once.
+                throw new ClientAbortException("Upstream response body interrupted", e.getCause());
+            }
+            response.reset();
+            writeRejection(ProxyOutcome.Rejected.of(AccessDecision.FORWARD_FAILED), response);
+        }
+    }
+
+    private static int readUpstream(InputStream in, byte[] buffer) throws UpstreamBodyException {
+        try {
+            return in.read(buffer);
         } catch (IOException e) {
-            // typically the client went away mid-transfer; nothing left to answer
-            log.debug("Response streaming aborted: {}", e.toString());
+            throw new UpstreamBodyException(e);
+        }
+    }
+
+    /** The upstream body could not be read to the end. */
+    private static final class UpstreamBodyException extends IOException {
+        UpstreamBodyException(IOException cause) {
+            super(cause);
         }
     }
 

@@ -10,11 +10,18 @@ import io.github.peppe289.security_gatekeeper.route.RouteDefinition;
 import io.github.peppe289.security_gatekeeper.route.RouteService;
 import io.github.peppe289.security_gatekeeper.support.EchoUpstream;
 import io.github.peppe289.security_gatekeeper.support.IntegrationTest;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
@@ -174,6 +181,82 @@ class ProxyIntegrationTest {
     void unreachableUpstreamIsBadGateway() throws Exception {
         String prefix = newRoute("http://127.0.0.1:1", true, false, null, null);
         assertEquals(502, send(request("/" + prefix + "/x")).statusCode());
+    }
+
+    @Test
+    void upstreamFailingBeforeTheBodyIsBadGateway() throws Exception {
+        try (ServerSocket broken = brokenUpstream("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")) {
+            String prefix = newRoute("http://127.0.0.1:" + broken.getLocalPort(), true, false, null, null);
+            assertEquals(502, send(request("/" + prefix + "/x")).statusCode());
+        }
+    }
+
+    @Test
+    void upstreamFailingMidBodyIsNotPassedOffAsComplete() throws Exception {
+        // More than the container's response buffer, so the response is committed before the failure.
+        String chunk = "a".repeat(64 * 1024);
+        String head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                + Integer.toHexString(chunk.length()) + "\r\n" + chunk + "\r\n"
+                + "1000\r\npartial";
+        try (ServerSocket broken = brokenUpstream(head)) {
+            String prefix = newRoute("http://127.0.0.1:" + broken.getLocalPort(), true, false, null, null);
+            String raw = rawGet("/" + prefix + "/x");
+
+            assertTrue(raw.startsWith("HTTP/1.1 200"), raw.substring(0, Math.min(200, raw.length())));
+            String tail = raw.substring(Math.max(0, raw.length() - 200));
+            // A chunked body ends with a zero-length chunk: without it the client knows it is incomplete.
+            assertFalse(raw.endsWith("\r\n0\r\n\r\n"), tail);
+            // Only upstream bytes after the headers: no error page (HTML or JSON) appended by the container.
+            String body = raw.substring(raw.indexOf("\r\n\r\n") + 4);
+            assertTrue(body.matches("(?s)[0-9a-f]+\\r\\na+\\r\\n.*"), tail);
+            assertFalse(body.contains("<") || body.contains("{"), tail);
+        }
+    }
+
+    /**
+     * An upstream that answers the first request with {@code response} and then closes the
+     * connection, leaving its body unfinished.
+     */
+    private static ServerSocket brokenUpstream(String response) throws IOException {
+        ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        Thread.ofVirtual().start(() -> {
+            try (Socket s = server.accept()) {
+                InputStream in = s.getInputStream();
+                int matched = 0;
+                while (matched < 4) { // end of the request headers
+                    int b = in.read();
+                    if (b < 0) {
+                        return;
+                    }
+                    matched = b == "\r\n\r\n".charAt(matched) ? matched + 1 : (b == '\r' ? 1 : 0);
+                }
+                OutputStream out = s.getOutputStream();
+                out.write(response.getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+            } catch (IOException ignored) {
+                // the test fails on the client side
+            }
+        });
+        return server;
+    }
+
+    /** The response exactly as sent on the wire, up to the moment the gateway closes the connection. */
+    private String rawGet(String path) throws IOException {
+        ByteArrayOutputStream received = new ByteArrayOutputStream();
+        try (Socket s = new Socket(InetAddress.getLoopbackAddress(), port)) {
+            s.setSoTimeout(10_000);
+            s.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            InputStream in = s.getInputStream();
+            byte[] buffer = new byte[8192];
+            int n;
+            while ((n = in.read(buffer)) >= 0) {
+                received.write(buffer, 0, n);
+            }
+        } catch (java.net.SocketException e) {
+            // reset by the gateway: what arrived so far is the answer
+        }
+        return received.toString(StandardCharsets.US_ASCII);
     }
 
     @Test
