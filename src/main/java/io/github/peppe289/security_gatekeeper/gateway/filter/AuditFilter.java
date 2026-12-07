@@ -14,6 +14,10 @@ import org.springframework.stereotype.Component;
  * Outermost filter: records the final outcome of every request (allowed,
  * rejected or failed). The query string is never recorded, as it may carry
  * secrets.
+ *
+ * <p>A rejection is recorded at once. A forwarded request is recorded when its
+ * body has been streamed, because only then is it known whether the client
+ * received it whole: see {@link ProxyOutcome.Delivery}.
  */
 @Component
 @Order(FilterOrder.AUDIT)
@@ -31,12 +35,37 @@ public class AuditFilter implements GatewayFilter {
         try {
             outcome = chain.proceed(exchange);
         } catch (RuntimeException e) {
-            audit.record(exchange.clientIp(), exchange.method(), exchange.path(), exchange.routePrefix(),
-                    AccessDecision.FORWARD_FAILED, 500);
+            record(exchange, AccessDecision.FORWARD_FAILED, 500);
             throw e;
         }
-        audit.record(exchange.clientIp(), exchange.method(), exchange.path(), exchange.routePrefix(),
-                outcome.decision(), outcome.status());
+        if (outcome instanceof ProxyOutcome.Forwarded forwarded) {
+            int upstreamStatus = forwarded.status();
+            return forwarded.whenDelivered(delivery -> record(exchange, decision(delivery),
+                    status(delivery, upstreamStatus)));
+        }
+        record(exchange, outcome.decision(), outcome.status());
         return outcome;
+    }
+
+    private void record(ProxyExchange exchange, AccessDecision decision, int status) {
+        audit.record(exchange.clientIp(), exchange.method(), exchange.path(), exchange.routePrefix(), decision, status);
+    }
+
+    static AccessDecision decision(ProxyOutcome.Delivery delivery) {
+        return switch (delivery) {
+            case COMPLETE -> AccessDecision.ALLOW;
+            case CLIENT_GONE -> AccessDecision.CLIENT_ABORTED;
+            case UPSTREAM_INTERRUPTED -> AccessDecision.UPSTREAM_ABORTED;
+            case UPSTREAM_FAILED, ERROR -> AccessDecision.FORWARD_FAILED;
+        };
+    }
+
+    /** The status the client actually received. */
+    static int status(ProxyOutcome.Delivery delivery, int upstreamStatus) {
+        return switch (delivery) {
+            case COMPLETE, CLIENT_GONE, UPSTREAM_INTERRUPTED -> upstreamStatus;
+            case UPSTREAM_FAILED -> AccessDecision.FORWARD_FAILED.httpStatus();
+            case ERROR -> 500;
+        };
     }
 }

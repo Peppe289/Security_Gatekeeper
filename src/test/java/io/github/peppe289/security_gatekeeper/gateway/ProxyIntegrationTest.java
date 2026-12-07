@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.peppe289.security_gatekeeper.audit.AuditService;
+import io.github.peppe289.security_gatekeeper.core.audit.AuditRecord;
 import io.github.peppe289.security_gatekeeper.route.RouteDefinition;
 import io.github.peppe289.security_gatekeeper.route.RouteService;
 import io.github.peppe289.security_gatekeeper.support.EchoUpstream;
@@ -69,6 +70,21 @@ class ProxyIntegrationTest {
 
     private HttpRequest.Builder request(String path) {
         return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+    }
+
+    /** The audit record of the (only) request to {@code prefix}, once the writer has persisted it. */
+    private AuditRecord auditedRequest(String prefix) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (System.currentTimeMillis() < deadline) {
+            var stored = audit.latest(200).stream()
+                    .filter(s -> s.record().getRoutePrefix().equals(prefix))
+                    .findFirst();
+            if (stored.isPresent()) {
+                return stored.get().record();
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("no audit record for /" + prefix);
     }
 
     private static String line(HttpResponse<String> response, String key) {
@@ -188,6 +204,10 @@ class ProxyIntegrationTest {
         try (ServerSocket broken = brokenUpstream("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")) {
             String prefix = newRoute("http://127.0.0.1:" + broken.getLocalPort(), true, false, null, null);
             assertEquals(502, send(request("/" + prefix + "/x")).statusCode());
+
+            AuditRecord audited = auditedRequest(prefix);
+            assertEquals("FORWARD_FAILED", audited.getDecision());
+            assertEquals(502, audited.getHttpStatus(), "the status the client got, not the upstream's");
         }
     }
 
@@ -210,6 +230,28 @@ class ProxyIntegrationTest {
             String body = raw.substring(raw.indexOf("\r\n\r\n") + 4);
             assertTrue(body.matches("(?s)[0-9a-f]+\\r\\na+\\r\\n.*"), tail);
             assertFalse(body.contains("<") || body.contains("{"), tail);
+
+            AuditRecord audited = auditedRequest(prefix);
+            assertEquals("UPSTREAM_ABORTED", audited.getDecision());
+            assertEquals(200, audited.getHttpStatus());
+        }
+    }
+
+    @Test
+    void clientLeavingMidBodyIsAuditedAsSuch() throws Exception {
+        // An upstream that never stops sending: the response can only end with the client leaving.
+        String endless = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+        try (ServerSocket upstream = brokenUpstream(endless, true)) {
+            String prefix = newRoute("http://127.0.0.1:" + upstream.getLocalPort(), true, false, null, null);
+            try (Socket s = new Socket(InetAddress.getLoopbackAddress(), port)) {
+                s.getOutputStream().write(("GET /" + prefix + "/x HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+                assertTrue(s.getInputStream().readNBytes(64 * 1024).length > 0, "the response had started");
+            } // leaves mid-body
+
+            AuditRecord audited = auditedRequest(prefix);
+            assertEquals("CLIENT_ABORTED", audited.getDecision());
+            assertEquals(200, audited.getHttpStatus());
         }
     }
 
@@ -218,6 +260,11 @@ class ProxyIntegrationTest {
      * connection, leaving its body unfinished.
      */
     private static ServerSocket brokenUpstream(String response) throws IOException {
+        return brokenUpstream(response, false);
+    }
+
+    /** @param endless after {@code response}, keep sending 16 KiB chunks until the gateway hangs up */
+    private static ServerSocket brokenUpstream(String response, boolean endless) throws IOException {
         ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
         Thread.ofVirtual().start(() -> {
             try (Socket s = server.accept()) {
@@ -233,6 +280,10 @@ class ProxyIntegrationTest {
                 OutputStream out = s.getOutputStream();
                 out.write(response.getBytes(StandardCharsets.US_ASCII));
                 out.flush();
+                byte[] chunk = ("4000\r\n" + "b".repeat(0x4000) + "\r\n").getBytes(StandardCharsets.US_ASCII);
+                while (endless) {
+                    out.write(chunk);
+                }
             } catch (IOException ignored) {
                 // the test fails on the client side
             }

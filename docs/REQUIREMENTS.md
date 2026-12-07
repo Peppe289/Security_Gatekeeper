@@ -128,7 +128,10 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
 
 - **FR-33** Every proxied request, whether allowed, rejected or failed, must produce a
   record with: sequence, timestamp, client IP, method, path, route prefix, decision, HTTP
-  status, previous hash, record hash, signing key id and MAC.
+  status, previous hash, record hash, signing key id and MAC. The HTTP status is the one
+  the client received; a forwarded request is recorded once its response has been
+  streamed, and its decision tells whether the client got it whole (`ALLOW`), left first
+  (`CLIENT_ABORTED`) or got an upstream response cut short (`UPSTREAM_ABORTED`).
 - **FR-34** The query string must never be recorded, since it may carry secrets. Paths
   longer than 512 characters are truncated.
 - **FR-35** Each record must be linked to the previous one with

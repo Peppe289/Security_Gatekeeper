@@ -60,6 +60,10 @@ Rejections are returned as `application/problem+json` (RFC 9457).
   the hash chain and writes to the database in batches, so auditing never slows down
   proxied traffic. Each instance (`gateway.node-id`) writes its own chain. The database
   rejects `UPDATE`s through a trigger.
+  - A forwarded request is recorded once its response has been streamed, with the status
+    the client actually received: `ALLOW` if the body arrived whole, `CLIENT_ABORTED` if
+    the client left first, `UPSTREAM_ABORTED` if the upstream broke off mid-body, and
+    `FORWARD_FAILED` (502) if it failed before anything was sent.
   - Every record is also signed with HMAC-SHA256, using a key that exists only in the
     configuration (`GATEWAY_AUDIT_HMAC_KEY`). Anyone can recompute plain hashes, but not
     these signatures, so the chain cannot be rewritten without the key.

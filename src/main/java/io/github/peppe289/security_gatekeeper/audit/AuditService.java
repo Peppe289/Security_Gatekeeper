@@ -84,6 +84,25 @@ public class AuditService implements SmartLifecycle {
 
     public record AuditStats(long totalRequests, Map<String, Long> byDecision, long persisted,
                              long dropped, int queued) {
+
+        /** Answered by the upstream, including responses the client did not wait for. */
+        public long forwarded() {
+            return count(AccessDecision.ALLOW) + count(AccessDecision.CLIENT_ABORTED);
+        }
+
+        /** The upstream failed: unreachable, timed out, or interrupted in the middle of a response. */
+        public long upstreamErrors() {
+            return count(AccessDecision.FORWARD_FAILED) + count(AccessDecision.UPSTREAM_ABORTED);
+        }
+
+        /** Stopped by one of the gateway's checks. */
+        public long blocked() {
+            return totalRequests - forwarded() - upstreamErrors();
+        }
+
+        private long count(AccessDecision decision) {
+            return byDecision.getOrDefault(decision.name(), 0L);
+        }
     }
 
     /**

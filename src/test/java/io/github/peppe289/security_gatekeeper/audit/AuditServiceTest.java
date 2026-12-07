@@ -122,6 +122,22 @@ class AuditServiceTest {
         }
 
         @Test
+        void decisionsAreGroupedAsTheDashboardShowsThem() {
+            AuditService audit = service(100);
+            allow(audit, "/a");
+            audit.record("10.0.0.1", "GET", "/b", "svc", AccessDecision.CLIENT_ABORTED, 200);
+            audit.record("10.0.0.1", "GET", "/c", "svc", AccessDecision.FORWARD_FAILED, 502);
+            audit.record("10.0.0.1", "GET", "/d", "svc", AccessDecision.UPSTREAM_ABORTED, 200);
+            audit.record("10.0.0.1", "GET", "/e", "svc", AccessDecision.RATE_LIMITED, 429);
+
+            AuditService.AuditStats stats = audit.stats();
+
+            assertEquals(2, stats.forwarded(), "the client leaving does not make it an error");
+            assertEquals(2, stats.upstreamErrors());
+            assertEquals(1, stats.blocked());
+        }
+
+        @Test
         void fullQueueDropsAndCountsNewEvents() {
             AuditService audit = service(2);
             allow(audit, "/a");

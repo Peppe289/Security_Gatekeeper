@@ -11,7 +11,17 @@ public enum AccessDecision {
     API_KEY_INVALID(403, "Invalid API key"),
     RATE_LIMITED(429, "Rate limit exceeded"),
     /** Allowed by every check, but the upstream could not be reached (502/504) or the request not represented (400). */
-    FORWARD_FAILED(502, "Upstream unavailable");
+    FORWARD_FAILED(502, "Upstream unavailable"),
+    /**
+     * Forwarded, but the upstream failed in the middle of the body: the client got an
+     * incomplete response. Only recorded, never sent as a rejection.
+     */
+    UPSTREAM_ABORTED(502, "Upstream response interrupted"),
+    /**
+     * Forwarded, but the client went away before the whole response was delivered. Only
+     * recorded, never sent as a rejection (499 is the usual code for it in proxy logs).
+     */
+    CLIENT_ABORTED(499, "Client closed the connection");
 
     private final int httpStatus;
     private final String reason;

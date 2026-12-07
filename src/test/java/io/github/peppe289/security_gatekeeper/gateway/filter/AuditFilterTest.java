@@ -3,6 +3,7 @@ package io.github.peppe289.security_gatekeeper.gateway.filter;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -10,11 +11,15 @@ import io.github.peppe289.security_gatekeeper.audit.AuditService;
 import io.github.peppe289.security_gatekeeper.core.routing.AccessDecision;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.GatewayFilterChain;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyExchange;
+import io.github.peppe289.security_gatekeeper.gateway.forward.ForwardResponse;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyOutcome;
+import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyOutcome.Delivery;
 import java.io.ByteArrayInputStream;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -39,6 +44,28 @@ class AuditFilterTest {
         assertSame(rejected, filter.filter(exchange, chain));
 
         verify(audit).record(Exchanges.CLIENT_IP, "GET", "/svc/api", "svc", AccessDecision.RATE_LIMITED, 429);
+        verifyNoMoreInteractions(audit);
+    }
+
+    /** The status line is the upstream's (206 here) unless the client got a 502 or a 500 instead. */
+    @ParameterizedTest
+    @CsvSource({
+            "COMPLETE,             ALLOW,            206",
+            "CLIENT_GONE,          CLIENT_ABORTED,   206",
+            "UPSTREAM_INTERRUPTED, UPSTREAM_ABORTED, 206",
+            "UPSTREAM_FAILED,      FORWARD_FAILED,   502",
+            "ERROR,                FORWARD_FAILED,   500"})
+    void forwardedRequestIsRecordedOnceDelivered(Delivery delivery, AccessDecision decision, int status) {
+        ProxyExchange exchange = Exchanges.resolved(Exchanges.publicRoute("svc"), Map.of());
+        ForwardResponse response = new ForwardResponse(206, Map.of(), new ByteArrayInputStream(new byte[0]));
+        when(chain.proceed(exchange)).thenReturn(new ProxyOutcome.Forwarded(response));
+
+        ProxyOutcome.Forwarded outcome = (ProxyOutcome.Forwarded) filter.filter(exchange, chain);
+
+        assertSame(response, outcome.response());
+        verifyNoInteractions(audit); // the body has not been streamed yet
+        outcome.onDelivered().accept(delivery);
+        verify(audit).record(Exchanges.CLIENT_IP, "GET", "/svc/api", "svc", decision, status);
         verifyNoMoreInteractions(audit);
     }
 

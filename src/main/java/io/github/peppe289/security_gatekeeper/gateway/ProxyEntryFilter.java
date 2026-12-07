@@ -5,6 +5,7 @@ import io.github.peppe289.security_gatekeeper.gateway.forward.ForwardResponse;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.GatewayPipeline;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyExchange;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyOutcome;
+import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyOutcome.Delivery;
 import io.github.peppe289.security_gatekeeper.monitoring.InFlightRequests;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -65,7 +66,7 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
         try {
             // ProxyOutcome is sealed: the compiler checks that every kind of outcome is answered.
             switch (pipeline.execute(exchange)) {
-                case ProxyOutcome.Forwarded forwarded -> writeUpstreamResponse(forwarded.response(), response);
+                case ProxyOutcome.Forwarded forwarded -> deliver(forwarded, response);
                 case ProxyOutcome.Rejected rejected -> writeRejection(rejected, response);
             }
         } finally {
@@ -74,17 +75,36 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Streams the upstream response to the client. The two directions fail differently:
+     * Streams the upstream response, then tells the outcome how its delivery ended (exactly
+     * once, even if something unexpected is thrown).
+     */
+    private static void deliver(ProxyOutcome.Forwarded forwarded, HttpServletResponse response) throws IOException {
+        Delivery delivery = Delivery.ERROR; // unless stream() returns
+        try {
+            delivery = stream(forwarded.response(), response);
+        } finally {
+            forwarded.onDelivered().accept(delivery);
+        }
+        if (delivery == Delivery.UPSTREAM_INTERRUPTED) {
+            // Tomcat, the embedded server, handles this exception by skipping the error page
+            // (it would be appended to the partial body) and, the response being committed,
+            // closing the connection at once.
+            throw new ClientAbortException("Upstream response body interrupted");
+        }
+    }
+
+    /**
+     * Copies the upstream response to the client. The two directions fail differently:
      * <ul>
      *   <li>the client went away: nothing is left to answer;</li>
      *   <li>the upstream failed before the response was committed: the client gets a 502;</li>
-     *   <li>the upstream failed after: the connection is closed without ending the body, so
-     *       the client sees the response is incomplete. Returning normally would end it properly
-     *       (with chunked encoding, the final empty chunk) and a truncated body would look
-     *       complete.</li>
+     *   <li>the upstream failed after: the caller closes the connection without ending the
+     *       body, so the client sees the response is incomplete. Returning normally would end
+     *       it properly (with chunked encoding, the final empty chunk) and a truncated body
+     *       would look complete.</li>
      * </ul>
      */
-    private static void writeUpstreamResponse(ForwardResponse upstream, HttpServletResponse response) throws IOException {
+    private static Delivery stream(ForwardResponse upstream, HttpServletResponse response) throws IOException {
         response.setStatus(upstream.status());
         upstream.headers().forEach((name, values) -> values.forEach(v -> response.addHeader(name, v)));
         try (InputStream in = upstream.body()) {
@@ -96,19 +116,18 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
                     out.write(buffer, 0, n);
                 } catch (IOException e) {
                     log.debug("Client went away mid-response: {}", e.toString());
-                    return;
+                    return Delivery.CLIENT_GONE;
                 }
             }
+            return Delivery.COMPLETE;
         } catch (UpstreamBodyException e) {
             log.warn("Upstream failed mid-response: {}", e.getCause().toString());
             if (response.isCommitted()) {
-                // Tomcat, the embedded server, handles this exception by skipping the error page
-                // (it would be appended to the partial body) and, the response being committed,
-                // closing the connection at once.
-                throw new ClientAbortException("Upstream response body interrupted", e.getCause());
+                return Delivery.UPSTREAM_INTERRUPTED;
             }
             response.reset();
             writeRejection(ProxyOutcome.Rejected.of(AccessDecision.FORWARD_FAILED), response);
+            return Delivery.UPSTREAM_FAILED;
         }
     }
 

@@ -43,12 +43,11 @@
             </div>
             <div class="tile tile-ok">
                 <span class="tile-label">Forwarded</span>
-                <span class="tile-value" th:text="${s.byDecision['ALLOW']}">0</span>
+                <span class="tile-value" th:text="${s.forwarded()}">0</span>
             </div>
             <div class="tile tile-warn">
                 <span class="tile-label">Blocked</span>
-                <span class="tile-value"
-                      th:text="${s.totalRequests - s.byDecision['ALLOW'] - s.byDecision['FORWARD_FAILED']}">0</span>
+                <span class="tile-value" th:text="${s.blocked()}">0</span>
             </div>
             <div class="tile tile-warn">
                 <span class="tile-label">Rate limited</span>
@@ -56,7 +55,7 @@
             </div>
             <div class="tile tile-bad">
                 <span class="tile-label">Upstream errors</span>
-                <span class="tile-value" th:text="${s.byDecision['FORWARD_FAILED']}">0</span>
+                <span class="tile-value" th:text="${s.upstreamErrors()}">0</span>
             </div>
             <div class="tile">
                 <span class="tile-label">Tracked clients</span>
@@ -271,7 +270,7 @@
                     <td class="wrap"><strong th:text="${a.method}">GET</strong> <code th:text="${a.path}">/</code></td>
                     <td>
                         <span class="badge"
-                              th:classappend="${a.decision == 'ALLOW'} ? 'badge-ok' : (${a.decision == 'FORWARD_FAILED'} ? 'badge-bad' : 'badge-warn')"
+                              th:classappend="${a.decision == 'ALLOW' or a.decision == 'CLIENT_ABORTED'} ? 'badge-ok' : (${a.decision == 'FORWARD_FAILED' or a.decision == 'UPSTREAM_ABORTED'} ? 'badge-bad' : 'badge-warn')"
                               th:text="${a.httpStatus} + ' ' + ${a.decision}">200 ALLOW</span>
                     </td>
                     <td><code class="small" th:title="${a.hash}" th:text="${#strings.substring(a.hash, 0, 12)} + '…'">abc…</code></td>
