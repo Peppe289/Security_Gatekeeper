@@ -40,6 +40,7 @@ AuditFilter ─▶ RouteResolution ─▶ RouteEnabled ─▶ ApiKey ─▶ Rate
 | API key missing / wrong | 401 / 403 |
 | rate limit exceeded | 429 + `Retry-After` |
 | upstream unreachable / timed out | 502 / 504 |
+| upstream fails mid-response | 502 if nothing was sent yet, otherwise the connection is closed without ending the body |
 
 Rejections are returned as `application/problem+json` (RFC 9457).
 

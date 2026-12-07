@@ -23,7 +23,7 @@ out: they would start PostgreSQL for every one of the ~1,000 mutants.
 
 ## Mutation analysis
 
-**Gate (`core`)**: 260 mutants, **260 killed (100%)**, line coverage 97%. Too clean to learn
+**Gate (`core`)**: 259 mutants, **259 killed (100%)**, line coverage 97%. Too clean to learn
 from, hence the whole-project campaign:
 
 | Whole project | Before | After new tests |
