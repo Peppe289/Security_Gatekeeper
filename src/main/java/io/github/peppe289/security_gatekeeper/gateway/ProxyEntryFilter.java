@@ -107,7 +107,8 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
     private static Delivery stream(ForwardResponse upstream, HttpServletResponse response) throws IOException {
         response.setStatus(upstream.status());
         upstream.headers().forEach((name, values) -> values.forEach(v -> response.addHeader(name, v)));
-        try (InputStream in = upstream.body()) {
+        InputStream in = upstream.body();
+        try {
             OutputStream out = response.getOutputStream();
             byte[] buffer = new byte[BUFFER_SIZE];
             int n;
@@ -128,6 +129,17 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
             response.reset();
             writeRejection(ProxyOutcome.Rejected.of(AccessDecision.FORWARD_FAILED), response);
             return Delivery.UPSTREAM_FAILED;
+        } finally {
+            closeUpstream(in);
+        }
+    }
+
+    /** By now the delivery is settled: failing to release the upstream connection does not change it. */
+    private static void closeUpstream(InputStream in) {
+        try {
+            in.close();
+        } catch (IOException e) {
+            log.debug("Could not close the upstream body: {}", e.toString());
         }
     }
 
