@@ -198,6 +198,12 @@ Please do not open a public issue. Report it privately as described in
 - One upstream per route: no load balancing or upstream health checks.
 - No WebSocket or other protocol upgrades: plain HTTP requests only.
 - Rate limits and statistics are per instance, not shared across nodes.
+- The admin panel shares its origin (scheme, host and port) with the proxied routes. The
+  session cookie is scoped to `/_gatekeeper` and never forwarded, but that does not isolate
+  the panel in the browser: a script served by an upstream (a malicious or compromised
+  service, or an XSS in it) runs in the same origin, so while an administrator is logged in
+  it can read the panel, CSRF token included, and use it. Only route trusted upstreams,
+  and do not browse proxied services in the browser session used for the panel.
 - The audit log resists anyone who can write to the database but holds neither the HMAC
   key nor write access to the anchor storage. Whoever has the key can forge records, and
   whoever controls both the database and the anchor storage can delete the latest records
