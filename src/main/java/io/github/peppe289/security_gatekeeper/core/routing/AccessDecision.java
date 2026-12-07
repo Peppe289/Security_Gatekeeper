@@ -21,7 +21,12 @@ public enum AccessDecision {
      * Forwarded, but the client went away before the whole response was delivered. Only
      * recorded, never sent as a rejection (499 is the usual code for it in proxy logs).
      */
-    CLIENT_ABORTED(499, "Client closed the connection");
+    CLIENT_ABORTED(499, "Client closed the connection"),
+    /**
+     * Forwarded, but the gateway shut down before the whole response was delivered. Only
+     * recorded, never sent as a rejection.
+     */
+    SHUTDOWN_ABORTED(503, "Gateway shut down mid-response");
 
     private final int httpStatus;
     private final String reason;

@@ -19,8 +19,12 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
@@ -68,6 +72,10 @@ public class AuditService implements SmartLifecycle {
     private final Map<AccessDecision, LongAdder> counters;
     private final LongAdder dropped = new LongAdder();
     private final LongAdder persisted = new LongAdder();
+    /** Forwarded requests whose response is still being delivered. */
+    private final Set<Pending> pending = ConcurrentHashMap.newKeySet();
+    /** Completions share it; {@link #stop()} takes it alone, so none is recorded after the writer stops. */
+    private final ReadWriteLock pendingLock = new ReentrantReadWriteLock();
 
     private volatile boolean running;
     private volatile Thread writer;
@@ -85,9 +93,10 @@ public class AuditService implements SmartLifecycle {
     public record AuditStats(long totalRequests, Map<String, Long> byDecision, long persisted,
                              long dropped, int queued) {
 
-        /** Answered by the upstream, including responses the client did not wait for. */
+        /** Answered by the upstream, including responses the client did not wait for or the gateway cut short. */
         public long forwarded() {
-            return count(AccessDecision.ALLOW) + count(AccessDecision.CLIENT_ABORTED);
+            return count(AccessDecision.ALLOW) + count(AccessDecision.CLIENT_ABORTED)
+                    + count(AccessDecision.SHUTDOWN_ABORTED);
         }
 
         /** The upstream failed: unreachable, timed out, or interrupted in the middle of a response. */
@@ -144,6 +153,53 @@ public class AuditService implements SmartLifecycle {
                 decision, httpStatus);
         if (!queue.offer(event)) {
             dropped.increment();
+        }
+    }
+
+    /**
+     * Opens the record of a forwarded request, written once its response has been delivered:
+     * by {@link Pending#complete}, or, if the gateway stops first, as
+     * {@link AccessDecision#SHUTDOWN_ABORTED} with {@code httpStatus} when the writer stops.
+     *
+     * @param httpStatus the status the upstream answered with
+     */
+    public Pending pending(String clientIp, String method, String path, String routePrefix, int httpStatus) {
+        Pending p = new Pending(clientIp, method, path, routePrefix, httpStatus);
+        pending.add(p);
+        return p;
+    }
+
+    /** A forwarded request, recorded exactly once. */
+    public final class Pending {
+
+        private final String clientIp;
+        private final String method;
+        private final String path;
+        private final String routePrefix;
+        private final int httpStatus;
+
+        private Pending(String clientIp, String method, String path, String routePrefix, int httpStatus) {
+            this.clientIp = clientIp;
+            this.method = method;
+            this.path = path;
+            this.routePrefix = routePrefix;
+            this.httpStatus = httpStatus;
+        }
+
+        /** Records how the delivery ended, unless the gateway stopping already recorded it. */
+        public void complete(AccessDecision decision, int status) {
+            pendingLock.readLock().lock();
+            try {
+                if (pending.remove(this)) {
+                    record(clientIp, method, path, routePrefix, decision, status);
+                }
+            } finally {
+                pendingLock.readLock().unlock();
+            }
+        }
+
+        private void abort() {
+            record(clientIp, method, path, routePrefix, AccessDecision.SHUTDOWN_ABORTED, httpStatus);
         }
     }
 
@@ -231,6 +287,15 @@ public class AuditService implements SmartLifecycle {
 
     @Override
     public void stop() {
+        // Responses still streaming once the server has stopped (the graceful shutdown timed out)
+        // would otherwise be recorded after the writer, or never: record them now.
+        pendingLock.writeLock().lock();
+        try {
+            pending.forEach(Pending::abort);
+            pending.clear();
+        } finally {
+            pendingLock.writeLock().unlock();
+        }
         running = false;
         Thread t = writer;
         if (t != null) {

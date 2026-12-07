@@ -2,6 +2,10 @@ package io.github.peppe289.security_gatekeeper.gateway.filter;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -59,14 +63,16 @@ class AuditFilterTest {
         ProxyExchange exchange = Exchanges.resolved(Exchanges.publicRoute("svc"), Map.of());
         ForwardResponse response = new ForwardResponse(206, Map.of(), new ByteArrayInputStream(new byte[0]));
         when(chain.proceed(exchange)).thenReturn(new ProxyOutcome.Forwarded(response));
+        AuditService.Pending pending = mock(AuditService.Pending.class);
+        when(audit.pending(Exchanges.CLIENT_IP, "GET", "/svc/api", "svc", 206)).thenReturn(pending);
 
         ProxyOutcome.Forwarded outcome = (ProxyOutcome.Forwarded) filter.filter(exchange, chain);
 
         assertSame(response, outcome.response());
-        verifyNoInteractions(audit); // the body has not been streamed yet
+        verifyNoInteractions(pending); // the body has not been streamed yet
         outcome.onDelivered().accept(delivery);
-        verify(audit).record(Exchanges.CLIENT_IP, "GET", "/svc/api", "svc", decision, status);
-        verifyNoMoreInteractions(audit);
+        verify(pending).complete(decision, status);
+        verify(audit, never()).record(any(), any(), any(), any(), any(), anyInt());
     }
 
     @Test

@@ -17,7 +17,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>A rejection is recorded at once. A forwarded request is recorded when its
  * body has been streamed, because only then is it known whether the client
- * received it whole: see {@link ProxyOutcome.Delivery}.
+ * received it whole: see {@link ProxyOutcome.Delivery}. If the gateway shuts down
+ * first, it is recorded then, as {@link AccessDecision#SHUTDOWN_ABORTED}.
  */
 @Component
 @Order(FilterOrder.AUDIT)
@@ -41,7 +42,9 @@ public class AuditFilter implements GatewayFilter {
         return switch (outcome) {
             case ProxyOutcome.Forwarded forwarded -> {
                 int upstreamStatus = forwarded.response().status();
-                yield forwarded.whenDelivered(delivery -> record(exchange, decision(delivery),
+                AuditService.Pending pending = audit.pending(exchange.clientIp(), exchange.method(),
+                        exchange.path(), exchange.routePrefix(), upstreamStatus);
+                yield forwarded.whenDelivered(delivery -> pending.complete(decision(delivery),
                         status(delivery, upstreamStatus)));
             }
             case ProxyOutcome.Rejected rejected -> {

@@ -133,7 +133,8 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
   status, previous hash, record hash, signing key id and MAC. The HTTP status is the one
   the client received; a forwarded request is recorded once its response has been
   streamed, and its decision tells whether the client got it whole (`ALLOW`), left first
-  (`CLIENT_ABORTED`) or got an upstream response cut short (`UPSTREAM_ABORTED`).
+  (`CLIENT_ABORTED`) or got an upstream response cut short (`UPSTREAM_ABORTED`). A response
+  still streaming when the gateway shuts down is recorded then (`SHUTDOWN_ABORTED`).
 - **FR-34** The query string must never be recorded, since it may carry secrets. Paths
   longer than 512 characters are truncated.
 - **FR-35** Each record must be linked to the previous one with
@@ -213,7 +214,7 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
 - **FR-59** Each instance must periodically reload routes from the database (every 10 s by
   default), so changes made on another node propagate.
 - **FR-60** On shutdown the gateway must complete in-flight requests and persist the audit
-  events still queued.
+  events still queued, including those of responses still streaming when the server stops.
 
 ---
 

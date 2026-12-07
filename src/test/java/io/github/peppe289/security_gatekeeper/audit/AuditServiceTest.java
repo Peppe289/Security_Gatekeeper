@@ -129,12 +129,26 @@ class AuditServiceTest {
             audit.record("10.0.0.1", "GET", "/c", "svc", AccessDecision.FORWARD_FAILED, 502);
             audit.record("10.0.0.1", "GET", "/d", "svc", AccessDecision.UPSTREAM_ABORTED, 200);
             audit.record("10.0.0.1", "GET", "/e", "svc", AccessDecision.RATE_LIMITED, 429);
+            audit.record("10.0.0.1", "GET", "/f", "svc", AccessDecision.SHUTDOWN_ABORTED, 200);
 
             AuditService.AuditStats stats = audit.stats();
 
-            assertEquals(2, stats.forwarded(), "the client leaving does not make it an error");
+            assertEquals(3, stats.forwarded(), "neither the client leaving nor a shutdown makes it an error");
             assertEquals(2, stats.upstreamErrors());
             assertEquals(1, stats.blocked());
+        }
+
+        @Test
+        void forwardedRequestIsRecordedOnceDeliveredAndOnlyOnce() {
+            AuditService audit = service(100);
+            AuditService.Pending pending = audit.pending("10.0.0.1", "GET", "/a", "svc", 206);
+            assertEquals(0, audit.stats().totalRequests(), "not before the response is delivered");
+
+            pending.complete(AccessDecision.CLIENT_ABORTED, 206);
+            pending.complete(AccessDecision.ALLOW, 206);
+
+            assertEquals(1, audit.stats().totalRequests());
+            assertEquals(1L, audit.stats().byDecision().get("CLIENT_ABORTED"));
         }
 
         @Test
@@ -307,6 +321,31 @@ class AuditServiceTest {
             AuditAnchor last = anchor.getValue();
             assertEquals(2, last.sequence());
             assertTrue(last.isAuthentic(keys));
+        }
+
+        /** The graceful shutdown timed out with a response still streaming: it is not lost. */
+        @Test
+        @SuppressWarnings("unchecked")
+        void stopRecordsTheResponsesStillBeingDelivered() {
+            doNothing().when(repository).insertBatch(eq(NODE), anyList());
+            audit.start();
+            AuditService.Pending streaming = audit.pending("10.0.0.1", "GET", "/events", "svc", 200);
+            audit.pending("10.0.0.2", "GET", "/done", "svc", 204).complete(AccessDecision.ALLOW, 204);
+
+            audit.stop();
+            streaming.complete(AccessDecision.CLIENT_ABORTED, 200); // the stream ends after the writer
+
+            // The writer has stopped: every batch it wrote is there, however the records were split.
+            ArgumentCaptor<List<SignedRecord>> batches = ArgumentCaptor.forClass(List.class);
+            verify(repository, atLeastOnce()).insertBatch(eq(NODE), batches.capture());
+            List<AuditRecord> records = batches.getAllValues().stream().flatMap(List::stream)
+                    .map(SignedRecord::record).toList();
+            assertEquals(2, records.size());
+            AuditRecord cut = records.get(1);
+            assertEquals("/events", cut.getPath());
+            assertEquals(AccessDecision.SHUTDOWN_ABORTED.name(), cut.getDecision());
+            assertEquals(200, cut.getHttpStatus());
+            assertEquals(2, audit.stats().totalRequests(), "recorded once, at shutdown");
         }
 
         @Test

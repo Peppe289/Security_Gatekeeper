@@ -66,7 +66,9 @@ Rejections are returned as `application/problem+json` (RFC 9457).
   - A forwarded request is recorded once its response has been streamed, with the status
     the client actually received: `ALLOW` if the body arrived whole, `CLIENT_ABORTED` if
     the client left first, `UPSTREAM_ABORTED` if the upstream broke off mid-body, and
-    `FORWARD_FAILED` (502) if it failed before anything was sent.
+    `FORWARD_FAILED` (502) if it failed before anything was sent. A response still streaming
+    when the gateway shuts down (graceful shutdown waits up to 30 s) is recorded then, as
+    `SHUTDOWN_ABORTED`.
   - Every record is also signed with HMAC-SHA256, using a key that exists only in the
     configuration (`GATEWAY_AUDIT_HMAC_KEY`). Anyone can recompute plain hashes, but not
     these signatures, so the chain cannot be rewritten without the key.
@@ -220,6 +222,9 @@ Please do not open a public issue. Report it privately as described in
   default) can be deleted from the end of a chain without verification noticing.
 - Without `gateway.audit.anchor-dir`, anchors only reach the log: verification cannot detect
   deletions from the end of a chain, unless someone compares the logged anchors by hand.
+- A forwarded request reaches the audit log only when its response ends: a long or endless
+  one (a large download, server-sent events) is not visible while it streams, and if the
+  process dies before then (crash, `kill -9`, out of memory) it is never recorded.
 - Removing the oldest records looks the same as retention. A node whose records were all
   purged on purpose fails verification until its anchor file is removed too.
 
