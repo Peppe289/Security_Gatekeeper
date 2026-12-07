@@ -15,39 +15,39 @@ Thresholds are Maven properties (`jacoco.core.*`, `jacoco.project.*`). The Sprin
 class and JMH-generated code are excluded: they carry no logic. The domain (`core`) gets a
 stricter gate because it is pure Java and every path can be unit-tested; the Spring layers
 also rely on integration tests. A gate set above the current figure fails the build
-(checked: a 99% project gate fails with "lines covered ratio is 0.96").
+(checked: a 99% project gate fails with "lines covered ratio is 0.97").
 
 In CI, the run summary shows both gates, and the XML report is uploaded to **Codecov**
-(`codecov-action`, README badge). Codecov reports 94% instead of 96.8% because it counts a
+(`codecov-action`, README badge). Codecov reported 94% (vs JaCoCo's 96.8% then) because it counts a
 line whose branches were only partly taken as a *partial*, not as covered.
 
 ## Coverage analysis
 
-357 tests (unit + integration with Testcontainers):
+387 tests (unit + integration with Testcontainers):
 
 | Scope | Lines | Branches |
 |---|---|---|
 | `core` (gate 95%) | 99.1% | 100% |
-| Whole project (gate 85% / 80%) | **96.8%** (1,427 lines) | **92.6%** (598 branches) |
-| Methods / instructions | 97.9% | 96.9% |
+| Whole project (gate 85% / 80%) | **97.2%** (1,530 lines) | **92.9%** (661 branches) |
+| Methods / instructions | 98.3% | 97.3% |
 
 By package, branches are where the gaps are:
 
 | Package | Lines | Branches |
 |---|---|---|
 | `admin` | 92.6% | **70.0%** (15 missed) |
-| `gateway` (servlet entry point) | 95.6% | **78.6%** |
-| `config` | 91.2% | 81.2% |
-| `gateway.pipeline` | 97.9% | 83.3% |
+| `gateway.pipeline` | 98.3% | 83.3% |
+| `gateway` (servlet entry point) | 100% | 85.0% |
 | `route` | 97.9% | 86.1% |
-| `monitoring` | 98.2% | 88.7% (12 missed) |
-| `core.*`, `gateway.filter`, `gateway.forward`, `audit`, `ratelimit` | 95.6–100% | 95–100% |
+| `monitoring` | 96.8% | 88.4% (17 missed) |
+| `config` | 97.3% | 91.7% |
+| `core.*`, `gateway.filter`, `gateway.forward`, `audit`, `ratelimit` | 88.9–100% | 95–100% |
 
 **Lowest-covered classes**: `LoginController` (25% of branches: the "already logged in"
 redirect is never exercised), `RouteForm` (82.6% lines, 50% branches: setters bound only by
 the panel), `DashboardController` (89.2% / 57.1%: the `/_gatekeeper` redirect and some
 form-error paths), `SecurityConfig` (the pre-encoded `{bcrypt}` password branch),
-`JvmSystemProbe` (90.9% / 77.8%: platform-dependent branches, e.g. no `/proc/net/dev`).
+`JvmSystemProbe` (90.5% / 84.5%: platform-dependent branches, e.g. no `/proc/net/dev`).
 
 **Methods never executed**: `DashboardController.root`, `RouteForm.setBurstCapacity` /
 `setRefillPerSecond`, `RouteRepository.insertIfAbsent` (route seeding is unit-tested against a
