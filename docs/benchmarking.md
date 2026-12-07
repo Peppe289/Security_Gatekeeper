@@ -2,8 +2,8 @@
 
 ## Benchmarked methods and why
 
-JMH 1.37, sources in `src/test/java/.../benchmark`. The chosen paths run **on every proxied
-request** or **on every audit event**, so their cost multiplies with traffic:
+JMH 1.37, sources in `src/test/java/.../benchmark`. The chosen paths run **on every request**
+or **audit event**, so their cost multiplies with traffic:
 
 | Benchmark | What | Why |
 |---|---|---|
@@ -18,9 +18,8 @@ request** or **on every audit event**, so their cost multiplies with traffic:
 `@Fork(2)`, `@Warmup(5 × 1 s)`, `@Measurement(5 × 1 s)`, `Mode.AverageTime` in ns, state per
 thread. Run with `./mvnw -Pbenchmark -DskipTests verify`.
 
-**Environment matters.** A first run on a desktop PC gave errors of 80–160% of the score: single
-iterations 2–7× slower (background processes) and a fork still speeding up during measurement
-(warm-up too short for the JIT). Every figure below comes from a dedicated machine: AMD Ryzen 5
+**Environment matters.** On a desktop PC errors were 80–160% of the score: iterations 2–7×
+slower (background processes), a fork still speeding up while measured (JIT warm-up too short). All figures come from a dedicated machine: AMD Ryzen 5
 3600, Arch Linux, OpenJDK 27, CPU governor `performance`, idle. Errors drop to 0.4–7%; scores are
 `mean ± 99.9% confidence interval`. Raw JMH output: [`benchmarks/`](benchmarks/).
 
@@ -34,15 +33,18 @@ iterations 2–7× slower (background processes) and a fork still speeding up du
 | `Audit.signRecord` (HMAC) | 300 ± 3 ns |
 | `Audit.appendToChain` | 507 ± 36 ns |
 | `Pipeline.unknownRoute` / `publicRoute` | 247 ± 25 / 399 ± 7 ns |
-| `Pipeline.rewriteHeaders` | 1,687 ± 12 ns |
+| `Pipeline.rewriteHeaders` | 1,735 ± 21 ns |
 
 - **Bottleneck: SHA-256 provider lookup.** `Sha256.hex` called `MessageDigest.getInstance` on
-  every call: 71 ns of the 182 ns needed to hash an API key (~39%).
+  every call: 71 of the 182 ns to hash an API key (~39%).
 - **Header rewriting** is the largest fixed cost per request (1.7 µs, 4× the whole check
-  pipeline): new maps, sets and lower-cased names per header. Next candidate for tuning.
+  pipeline): new maps, sets and lower-cased names per header. Next to tune.
 - **Contention**: one client hammering a route costs 11× more per decision than distinct
-  clients, because every thread waits on the same bucket lock. Acceptable, as that client is the
-  one being limited.
+  clients, because every thread waits on the same bucket lock. Acceptable: that client is the one
+  being limited.
+- **Re-run, 7 Dec** ([`recheck.json`](benchmarks/recheck.json)): 25 of 27 scores within the old
+  intervals; `rewriteHeaders` +2.9% (was 1,687 ± 12; now also writes `X-Real-IP`),
+  `digestLookup` −8% (JDK only).
 
 ## Improvement made
 
@@ -56,21 +58,21 @@ One `MessageDigest` per thread, reused (`digest()` resets it). Before/after on t
 | `Pipeline.publicRoute` (no hashing) | 397.6 ns | 399.3 ns | unchanged |
 | `Audit.appendToChain` | 535 ± 5 ns | 507 ± 36 ns | not significant |
 
-The confidence intervals of the first three do not overlap; the audit append improves by 5% but
-its intervals overlap, so no claim is made.
+The intervals of the first three do not overlap; those of the audit append (−5%) do, so no
+claim is made.
 
 ## Test cases converted with JU2JMH
 
 `AuditChainTest` (append, verify a chain) and `Sha256Test` (known vectors, constant-time
 comparison), into `*_JU5Benchmark` next to the tests.
 
-- The default and *tailored* strategies only recognise JUnit 4 `@Test`: on JUnit 5 they
-  produced empty classes. `--ju-runner-benchmark` works but runs each test through the JUnit
+- The default and *tailored* strategies only recognise JUnit 4 `@Test`: on JUnit 5,
+  empty classes. `--ju-runner-benchmark` works but runs each test through the JUnit
   Platform Launcher; it also ignored the method filter, and JavaParser rejected `permits` as a
-  parameter name in an unrelated test (sources were fed from a folder with only these tests).
+  parameter name in an unrelated test (fixed by feeding it only these tests).
 - **Review**: the generated benchmarks cost **336–357 µs**, almost all JUnit discovery and
   reflection. Refined `direct_*` versions call the test on an instance created once: **21 ns to
-  4.8 µs**. Without this review, the conversion would have measured JUnit, not our code.
+  4.8 µs**. Unreviewed, the conversion measured JUnit, not our code.
 
 ## Warm-up with AMBER
 
@@ -85,8 +87,8 @@ the JPT service on port 5001.
 | `appendToChain` | 507 ± 36 ns | 527.5 ± 0.9 ns |
 | `checkApiKey` | — | 184.5 ± 1.0 ns |
 
-All six forks halted after **100 warm-up iterations**, the first point the model is asked; the
-first iterations were already steady. Same scores, but **~33 min against 20 s per benchmark**:
-iterations meant to last 100 ms lasted ~10 s. Also: the JPT service crashes unless `torch` is
+All six forks halted after **100 warm-up iterations**, the first point the model is asked:
+already steady. Same scores, but **~33 min against 20 s per benchmark**:
+100 ms iterations lasted ~10 s. Also: the JPT service crashes unless `torch` is
 imported before `tensorflow`, `OSCNN` returns the FCN model, and iterations hung until `-to 3s`.
 For these small methods, the fixed warm-up suffices.
