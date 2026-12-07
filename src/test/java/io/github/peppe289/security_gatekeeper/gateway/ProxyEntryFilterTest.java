@@ -7,6 +7,10 @@ import io.github.peppe289.security_gatekeeper.gateway.pipeline.GatewayPipeline;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyOutcome;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyOutcome.Delivery;
 import io.github.peppe289.security_gatekeeper.monitoring.InFlightRequests;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.WriteListener;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,21 +29,68 @@ class ProxyEntryFilterTest {
     private final List<Delivery> deliveries = new ArrayList<>();
 
     private MockHttpServletResponse serve(InputStream upstreamBody) throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        serve(upstreamBody, response);
+        return response;
+    }
+
+    private void serve(InputStream upstreamBody, HttpServletResponse response) throws Exception {
         ProxyOutcome outcome = new ProxyOutcome.Forwarded(new ForwardResponse(200, Map.of(), upstreamBody),
                 deliveries::add);
         ProxyEntryFilter filter = new ProxyEntryFilter(new GatewayPipeline(List.of((exchange, chain) -> outcome)),
                 new InFlightRequests());
-        MockHttpServletResponse response = new MockHttpServletResponse();
         filter.doFilter(new MockHttpServletRequest("GET", "/svc/x"), response, new MockFilterChain());
-        return response;
+    }
+
+    private static InputStream body(String text) {
+        return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** A client gone before the end: writes still fit the container's buffer, sending it fails. */
+    private static HttpServletResponse clientGoneOnFlush() {
+        ServletOutputStream buffered = new ServletOutputStream() {
+            @Override
+            public void write(int b) {
+                // buffered: nothing reaches the client yet
+            }
+
+            @Override
+            public void flush() throws IOException {
+                throw new IOException("Broken pipe");
+            }
+
+            @Override
+            public boolean isReady() {
+                return true;
+            }
+
+            @Override
+            public void setWriteListener(WriteListener listener) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        return new HttpServletResponseWrapper(new MockHttpServletResponse()) {
+            @Override
+            public ServletOutputStream getOutputStream() {
+                return buffered;
+            }
+        };
     }
 
     @Test
     void wholeBodyIsAComplete() throws Exception {
-        MockHttpServletResponse response = serve(new ByteArrayInputStream("hello".getBytes(StandardCharsets.UTF_8)));
+        MockHttpServletResponse response = serve(body("hello"));
 
         assertEquals("hello", response.getContentAsString());
         assertEquals(List.of(Delivery.COMPLETE), deliveries);
+    }
+
+    /** A small response, or the end of a large one, used to be audited as complete. */
+    @Test
+    void clientGoneBeforeTheBufferIsSentIsNotAComplete() throws Exception {
+        serve(body("small response"), clientGoneOnFlush());
+
+        assertEquals(List.of(Delivery.CLIENT_GONE), deliveries);
     }
 
     /** Releasing the upstream connection comes after the delivery is settled: it cannot undo it. */

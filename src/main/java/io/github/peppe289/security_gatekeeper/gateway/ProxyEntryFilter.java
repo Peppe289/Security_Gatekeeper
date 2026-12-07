@@ -113,13 +113,11 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
             byte[] buffer = new byte[BUFFER_SIZE];
             int n;
             while ((n = readUpstream(in, buffer)) >= 0) {
-                try {
-                    out.write(buffer, 0, n);
-                } catch (IOException e) {
-                    log.debug("Client went away mid-response: {}", e.toString());
-                    return Delivery.CLIENT_GONE;
-                }
+                out.write(buffer, 0, n);
             }
+            // The end of the body (or all of a small one) may still sit in the container's
+            // buffer: only sending it tells whether the client is still there.
+            out.flush();
             return Delivery.COMPLETE;
         } catch (UpstreamBodyException e) {
             log.warn("Upstream failed mid-response: {}", e.getCause().toString());
@@ -129,6 +127,10 @@ public class ProxyEntryFilter extends OncePerRequestFilter {
             response.reset();
             writeRejection(ProxyOutcome.Rejected.of(AccessDecision.FORWARD_FAILED), response);
             return Delivery.UPSTREAM_FAILED;
+        } catch (IOException e) {
+            // Reading the upstream fails only with UpstreamBodyException: this is the client side.
+            log.debug("Client went away mid-response: {}", e.toString());
+            return Delivery.CLIENT_GONE;
         } finally {
             closeUpstream(in);
         }

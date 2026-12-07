@@ -225,6 +225,8 @@ Please do not open a public issue. Report it privately as described in
 - A forwarded request reaches the audit log only when its response ends: a long or endless
   one (a large download, server-sent events) is not visible while it streams, and if the
   process dies before then (crash, `kill -9`, out of memory) it is never recorded.
+- `ALLOW` means the whole body was handed to the network: a client that drops off while the
+  last bytes are still in transit (TCP buffers) is not seen, and shows as `ALLOW`.
 - Removing the oldest records looks the same as retention. A node whose records were all
   purged on purpose fails verification until its anchor file is removed too.
 
