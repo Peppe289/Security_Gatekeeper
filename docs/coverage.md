@@ -23,7 +23,7 @@ line whose branches were only partly taken as a *partial*, not as covered.
 
 ## Coverage analysis
 
-385 tests (unit + integration with Testcontainers):
+391 tests (unit + integration with Testcontainers):
 
 | Scope | Lines | Branches |
 |---|---|---|

@@ -293,7 +293,8 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
   the audit HMAC key, have a safe default. Without that key the application does not start,
   rather than writing an unauthenticated audit log.
 - **NFR-29** Configuration must be typed and validated at startup: an invalid value
-  prevents the application from starting.
+  prevents the application from starting. This includes intervals and timeouts, which must
+  be at least 1 ms (the dashboard's cache and cooldown may be 0, which disables them).
 
 ### 3.6 Maintainability and quality
 

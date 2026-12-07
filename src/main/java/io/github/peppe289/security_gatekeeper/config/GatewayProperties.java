@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.util.List;
+import org.hibernate.validator.constraints.time.DurationMin;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
@@ -19,6 +20,12 @@ import org.springframework.validation.annotation.Validated;
  * with environment variables (e.g. {@code GATEWAY_ADMIN_PASSWORD},
  * {@code GATEWAY_NODEID}). Every value has a safe default, except the admin
  * password and the audit HMAC key, which are required.
+ *
+ * <p>Intervals and timeouts must be at least 1 ms: zero would break the gateway at
+ * run time instead of at startup (a zero response timeout fails every request, a zero
+ * flush interval makes the audit writer spin), and the code reads most of them in whole
+ * milliseconds. The two dashboard durations may be 0, which disables the cache or the
+ * cooldown.
  */
 @Validated
 @ConfigurationProperties(prefix = "gateway")
@@ -51,8 +58,8 @@ public record GatewayProperties(
     }
 
     public record Forwarder(
-            @DefaultValue("5s") @NotNull Duration connectTimeout,
-            @DefaultValue("60s") @NotNull Duration responseTimeout) {
+            @DefaultValue("5s") @NotNull @DurationMin(millis = 1) Duration connectTimeout,
+            @DefaultValue("60s") @NotNull @DurationMin(millis = 1) Duration responseTimeout) {
     }
 
     /**
@@ -61,7 +68,7 @@ public record GatewayProperties(
      * @param seed            routes inserted at startup if their prefix does not exist yet
      */
     public record Routes(
-            @DefaultValue("10s") @NotNull Duration refreshInterval,
+            @DefaultValue("10s") @NotNull @DurationMin(millis = 1) Duration refreshInterval,
             List<@Valid SeedRoute> seed) {
 
         public Routes {
@@ -81,13 +88,13 @@ public record GatewayProperties(
             @DefaultValue("100") @Min(1) @Max(RoutePolicy.MAX_BURST_CAPACITY) long defaultBurstCapacity,
             @DefaultValue("50") @Min(1) @Max(RoutePolicy.MAX_REFILL_PER_SECOND) long defaultRefillPerSecond,
             @DefaultValue("100000") @Min(1) int maxTrackedClients,
-            @DefaultValue("60s") @NotNull Duration evictionInterval) {
+            @DefaultValue("60s") @NotNull @DurationMin(millis = 1) Duration evictionInterval) {
     }
 
     /** Brute-force protection for the admin login: {@code maxFailures} burst, then one attempt every {@code recovery}. */
     public record LoginThrottle(
             @DefaultValue("5") @Min(1) long maxFailures,
-            @DefaultValue("30s") @NotNull Duration recovery) {
+            @DefaultValue("30s") @NotNull @DurationMin(millis = 1) Duration recovery) {
     }
 
     /**
@@ -107,11 +114,11 @@ public record GatewayProperties(
     public record Audit(
             @DefaultValue("50000") @Min(1) int queueCapacity,
             @DefaultValue("500") @Min(1) @Max(10_000) int batchSize,
-            @DefaultValue("500ms") @NotNull Duration flushInterval,
+            @DefaultValue("500ms") @NotNull @DurationMin(millis = 1) Duration flushInterval,
             @NotBlank @Size(min = 32) String hmacKey,
             List<@NotBlank @Size(min = 32) String> previousHmacKeys,
             String anchorDir,
-            @DefaultValue("60s") @NotNull Duration anchorInterval) {
+            @DefaultValue("60s") @NotNull @DurationMin(millis = 1) Duration anchorInterval) {
 
         public Audit {
             previousHmacKeys = previousHmacKeys == null ? List.of() : List.copyOf(previousHmacKeys);
@@ -138,8 +145,8 @@ public record GatewayProperties(
      * @param verifyCooldown minimum interval between two full audit verifications
      */
     public record Dashboard(
-            @DefaultValue("5s") @NotNull Duration statsRefresh,
-            @DefaultValue("30s") @NotNull Duration verifyCooldown,
+            @DefaultValue("5s") @NotNull @DurationMin Duration statsRefresh,
+            @DefaultValue("30s") @NotNull @DurationMin Duration verifyCooldown,
             @DefaultValue("50") @Min(1) @Max(500) int recentAuditRows) {
     }
 
@@ -150,7 +157,7 @@ public record GatewayProperties(
      * @param window         how long samples are kept: peaks are computed over this window
      */
     public record Monitoring(
-            @DefaultValue("5s") @NotNull Duration sampleInterval,
-            @DefaultValue("15m") @NotNull Duration window) {
+            @DefaultValue("5s") @NotNull @DurationMin(millis = 1) Duration sampleInterval,
+            @DefaultValue("15m") @NotNull @DurationMin(millis = 1) Duration window) {
     }
 }
