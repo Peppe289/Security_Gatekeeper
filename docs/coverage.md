@@ -23,13 +23,13 @@ line whose branches were only partly taken as a *partial*, not as covered.
 
 ## Coverage analysis
 
-415 tests (unit + integration with Testcontainers):
+420 tests (unit + integration with Testcontainers):
 
 | Scope | Lines | Branches |
 |---|---|---|
 | `core` (gate 95%) | 99.1% | 100% |
-| Whole project (gate 85% / 80%) | **97.2%** (1,529 lines) | **93.1%** (671 branches) |
-| Methods / instructions | 98.3% | 97.3% |
+| Whole project (gate 85% / 80%) | **97.2%** (1,562 lines) | **93.3%** (671 branches) |
+| Methods / instructions | 98.3% | 97.4% |
 
 By package, branches are where the gaps are:
 
@@ -37,7 +37,7 @@ By package, branches are where the gaps are:
 |---|---|---|
 | `admin` | 92.6% | **70.0%** (15 missed) |
 | `gateway.pipeline` | 98.3% | 83.3% |
-| `gateway` (servlet entry point) | 100% | 85.0% |
+| `gateway` (servlet entry point) | 100% | 88.9% |
 | `route` | 97.9% | 86.1% |
 | `monitoring` | 96.8% | 88.4% (17 missed) |
 | `core.*`, `config`, `gateway.filter`, `gateway.forward`, `audit`, `ratelimit` | 88.9–100% | 95–100% |

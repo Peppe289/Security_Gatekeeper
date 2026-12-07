@@ -2,12 +2,12 @@
 
 ## Approach
 
-**415 tests** (JUnit 6.1.3, Mockito 5.24.0), all passing, run by `./mvnw verify` locally and
+**420 tests** (JUnit 6.1.3, Mockito 5.24.0), all passing, run by `./mvnw verify` locally and
 in CI. They are organised by test level:
 
 | Level | Tests | Time | Scope |
 |---|---|---|---|
-| Unit | 380 | ~4 s | one class in isolation; collaborators mocked or replaced by fakes |
+| Unit | 385 | ~4 s | one class in isolation; collaborators mocked or replaced by fakes |
 | Integration | 35 | ~40 s | the whole application on a random port, with a real PostgreSQL started by Testcontainers |
 
 The domain (`core`) has no framework and no I/O, so it is tested without mocks; the Spring
@@ -22,8 +22,8 @@ migrations, Spring Security, the servlet pipeline and the shutdown order.
 | Route policy and checks (`core`) | 55 | prefix/URL validation, 404/503/401/403 decisions, constant-time key comparison |
 | Audit chain (`core`) | 21 | hash linking, canonical form, verifier detecting edits, gaps and reordering |
 | `RateLimiterService` | 11 | per-client buckets, eviction, fail-closed limit on tracked clients |
-| `AuditService`, keys, anchors, verifier | 60 | async writer, retries, sequence collisions, HMAC, anchors, tampering cases |
-| Gateway filters and forwarding | 67 | pipeline order, short-circuits, header rewriting, 502/504/400 mapping |
+| `AuditService`, keys, anchors, verifier | 62 | async writer, retries, sequence collisions, HMAC, anchors, tampering cases |
+| Gateway filters and forwarding | 71 | pipeline order, short-circuits, header rewriting, 502/504/400 mapping |
 | Admin (`LoginThrottle`, dashboard) | 16 | brute-force blocking and recovery, statistics cache, verification cooldown |
 | Monitoring | 52 | load sampling, peaks, thresholds |
 | Integration | 35 | end-to-end proxying, admin panel and CSRF, audit tampering, shutdown |
@@ -54,7 +54,7 @@ instead of sleeping. This improves *controllability*. Mocked collaborators impro
 
 ## FIRST principles
 
-- **Fast**: the 380 unit tests run in about 4 s. Integration tests share one cached Spring
+- **Fast**: the 385 unit tests run in about 4 s. Integration tests share one cached Spring
   context and one database container.
 - **Independent**: no shared mutable state. Each integration test creates its own route,
   and the shutdown test uses its own application context.
