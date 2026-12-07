@@ -19,7 +19,10 @@ import java.util.Set;
  *       {@code Expect}) are not copied.</li>
  *   <li>Gateway credentials never reach the upstream: the API-key header and
  *       the gateway's own session cookie are removed.</li>
- *   <li>{@code X-Forwarded-For/Proto/Host/Prefix} are (re)written.</li>
+ *   <li>{@code X-Forwarded-For/Proto/Host/Prefix} and {@code X-Real-IP} are (re)written.
+ *       The other headers frameworks read the client's address or scheme from
+ *       ({@code Forwarded}, {@code X-Forwarded-Port}, {@code X-Forwarded-Ssl}) are
+ *       dropped: coming from the client, they would let it pass for another one.</li>
  *   <li>An upstream cannot set the gateway's session cookie (prevents session
  *       fixation of the admin dashboard by a malicious upstream).</li>
  * </ul>
@@ -30,10 +33,14 @@ public final class ProxyHeaders {
             "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
             "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade");
 
-    /** Set by the JDK HttpClient itself (setting them throws) or rebuilt by us. */
-    private static final Set<String> REQUEST_MANAGED = Set.of(
+    /**
+     * Set by the JDK HttpClient itself (setting them throws), rebuilt by us, or describing
+     * the client in a way only a trusted proxy may (RFC 7239 and its de facto variants).
+     */
+    static final Set<String> REQUEST_MANAGED = Set.of(
             "host", "content-length", "expect",
-            "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-forwarded-prefix");
+            "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-forwarded-prefix", "x-real-ip",
+            "forwarded", "x-forwarded-port", "x-forwarded-ssl");
 
     private ProxyHeaders() {
     }
@@ -69,6 +76,7 @@ public final class ProxyHeaders {
         }
         previousForwardedFor.add(req.clientIp());
         out.put("X-Forwarded-For", List.of(String.join(", ", previousForwardedFor)));
+        out.put("X-Real-IP", List.of(req.clientIp()));
         out.put("X-Forwarded-Proto", List.of(req.scheme()));
         if (host != null) {
             out.put("X-Forwarded-Host", List.of(host));

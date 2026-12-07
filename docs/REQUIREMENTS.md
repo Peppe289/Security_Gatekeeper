@@ -105,7 +105,9 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
 - **FR-25** Hop-by-hop headers, and any header listed in `Connection`, must be removed in
   both directions.
 - **FR-26** The gateway must add or update `X-Forwarded-For` (appending the client IP),
-  `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-Prefix`.
+  `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-Prefix` and `X-Real-IP` (the client
+  IP), and drop the client's `Forwarded`, `X-Forwarded-Port` and `X-Forwarded-Ssl`, so that
+  a client cannot pass for another address or scheme.
 - **FR-27** The admin panel's session cookie must be removed from the forwarded `Cookie`
   header. An upstream must not be able to set that cookie through `Set-Cookie`.
 - **FR-28** Upstream redirects must be returned to the client without following them.

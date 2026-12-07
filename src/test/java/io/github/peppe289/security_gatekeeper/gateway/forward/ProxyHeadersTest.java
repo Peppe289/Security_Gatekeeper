@@ -115,6 +115,7 @@ class ProxyHeadersTest {
             Map<String, List<String>> out = upstream(Map.of("Host", List.of("public.example")));
 
             assertEquals(List.of("203.0.113.7"), get(out, "X-Forwarded-For"));
+            assertEquals(List.of("203.0.113.7"), get(out, "X-Real-IP"));
             assertEquals(List.of("https"), get(out, "X-Forwarded-Proto"));
             assertEquals(List.of("public.example"), get(out, "X-Forwarded-Host"));
             assertEquals(List.of("/svc"), get(out, "X-Forwarded-Prefix"));
@@ -134,6 +135,21 @@ class ProxyHeadersTest {
 
             assertEquals(List.of("https"), get(out, "X-Forwarded-Proto"));
             assertEquals(List.of("/svc"), get(out, "X-Forwarded-Prefix"));
+        }
+
+        /** The client cannot pass for another one through the headers upstreams trust a proxy for. */
+        @Test
+        void spoofedClientAddressHeadersNeverReachTheUpstream() {
+            Map<String, List<String>> out = upstream(Map.of(
+                    "Forwarded", List.of("for=10.0.0.1;proto=https"),
+                    "X-Real-IP", List.of("10.0.0.1"),
+                    "X-Forwarded-Port", List.of("443"),
+                    "x-forwarded-ssl", List.of("on")));
+
+            assertNull(get(out, "Forwarded"));
+            assertNull(get(out, "X-Forwarded-Port"));
+            assertNull(get(out, "X-Forwarded-Ssl"));
+            assertEquals(List.of("203.0.113.7"), get(out, "X-Real-IP"));
         }
 
         @Test

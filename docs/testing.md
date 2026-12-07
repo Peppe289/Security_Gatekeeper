@@ -2,12 +2,12 @@
 
 ## Approach
 
-**414 tests** (JUnit 6.1.3, Mockito 5.24.0), all passing, run by `./mvnw verify` locally and
+**415 tests** (JUnit 6.1.3, Mockito 5.24.0), all passing, run by `./mvnw verify` locally and
 in CI. They are organised by test level:
 
 | Level | Tests | Time | Scope |
 |---|---|---|---|
-| Unit | 379 | ~4 s | one class in isolation; collaborators mocked or replaced by fakes |
+| Unit | 380 | ~4 s | one class in isolation; collaborators mocked or replaced by fakes |
 | Integration | 35 | ~40 s | the whole application on a random port, with a real PostgreSQL started by Testcontainers |
 
 The domain (`core`) has no framework and no I/O, so it is tested without mocks; the Spring
@@ -54,7 +54,7 @@ instead of sleeping. This improves *controllability*. Mocked collaborators impro
 
 ## FIRST principles
 
-- **Fast**: the 379 unit tests run in about 4 s. Integration tests share one cached Spring
+- **Fast**: the 380 unit tests run in about 4 s. Integration tests share one cached Spring
   context and one database container.
 - **Independent**: no shared mutable state. Each integration test creates its own route,
   and the shutdown test uses its own application context.
@@ -64,7 +64,7 @@ instead of sleeping. This improves *controllability*. Mocked collaborators impro
 - **Self-validating**: every test asserts its outcome; nothing needs manual inspection.
 - **Thorough**: error paths are tested as much as the happy path: database down, queue
   full, sequence collisions, forged or missing signatures, truncated chains, spoofed
-  `X-Forwarded-*` headers, cookies injected by an upstream.
+  forwarding headers, cookies injected by an upstream.
 
 ## CI integration
 

@@ -106,6 +106,8 @@ class ProxyIntegrationTest {
         HttpResponse<String> r = send(request("/" + prefix + "/a/b%20c?x=1&y=%2F")
                 .header("X-Custom", "kept")
                 .header("X-Forwarded-For", "203.0.113.7")
+                .header("Forwarded", "for=10.0.0.1")
+                .header("X-Real-IP", "10.0.0.1")
                 .header("X-Api-Key", "must-not-leak")
                 .header("Cookie", "GKSESSION=admin-session; theme=dark"));
 
@@ -115,6 +117,8 @@ class ProxyIntegrationTest {
         assertEquals("x=1&y=%2F", line(r, "query"));
         assertEquals("kept", line(r, "header.x-custom"));
         assertEquals("203.0.113.7, 127.0.0.1", line(r, "header.x-forwarded-for"));
+        assertEquals("127.0.0.1", line(r, "header.x-real-ip"));
+        assertEquals(null, line(r, "header.forwarded"));
         assertEquals("http", line(r, "header.x-forwarded-proto"));
         assertEquals("/" + prefix, line(r, "header.x-forwarded-prefix"));
         assertEquals("localhost:" + port, line(r, "header.x-forwarded-host"));

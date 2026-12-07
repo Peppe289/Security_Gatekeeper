@@ -49,7 +49,9 @@ Rejections are returned as `application/problem+json` (RFC 9457).
   in-memory copy and reloads it periodically (`gateway.routes.refresh-interval`), so
   several instances behind a load balancer stay in sync.
 - **Forwarding.** Bodies are streamed in both directions. Hop-by-hop headers are removed,
-  and `X-Forwarded-For/Proto/Host/Prefix` are added. The API key and the admin session
+  and `X-Forwarded-For/Proto/Host/Prefix` and `X-Real-IP` are set by the gateway; the
+  client's own `Forwarded`, `X-Forwarded-Port` and `X-Forwarded-Ssl` are dropped, so it
+  cannot pass for another address. The API key and the admin session
   cookie never reach the upstream. Redirects are passed back to the client unchanged, and
   upstream TLS certificates are validated.
 - **API keys** (optional, per route). They protect an internal service that has no
