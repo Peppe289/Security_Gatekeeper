@@ -2,6 +2,7 @@ package io.github.peppe289.security_gatekeeper.config;
 
 import io.github.peppe289.security_gatekeeper.core.routing.RoutePolicy;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -43,13 +44,40 @@ public record GatewayProperties(
         @DefaultValue @Valid Monitoring monitoring) {
 
     /**
-     * Single admin account. The password is required: the gateway refuses to start without
-     * it, rather than generating one that would end up in the logs. A value starting with
-     * {@code {id}} (e.g. {@code {bcrypt}$2a$...}) is used as an already-encoded hash.
+     * Single admin account, with exactly one of two secrets: the gateway refuses to start
+     * without one, rather than generating a password that would end up in the logs.
+     *
+     * @param password     the password in clear, taken literally whatever it contains (a
+     *                     leading {@code {} included); encoded with bcrypt at startup
+     * @param passwordHash a password already hashed with bcrypt or PBKDF2, in Spring Security's
+     *                     {@code {id}hash} form, e.g. {@code {bcrypt}$2a$10$...}. {@code {noop}}
+     *                     (clear text) and weak hashes are refused; so are {@code {argon2}} and
+     *                     {@code {scrypt}}, which need Bouncy Castle, not on the classpath.
      */
     public record Admin(
             @DefaultValue("admin") @NotBlank String username,
-            @NotBlank String password) {
+            String password,
+            @Pattern(regexp = STRONG_HASH, message = "must be a {bcrypt} or {pbkdf2} hash")
+            String passwordHash) {
+
+        /** Slow, salted algorithms that work with the JDK alone: no {noop}, {MD5}, {SHA-256}... */
+        static final String STRONG_HASH = "\\{(bcrypt|pbkdf2(@SpringSecurity_v5_8)?)}\\S+";
+
+        public Admin {
+            password = password == null || password.isEmpty() ? null : password;
+            passwordHash = passwordHash == null || passwordHash.isBlank() ? null : passwordHash;
+        }
+
+        @AssertTrue(message = "set exactly one of gateway.admin.password (GATEWAY_ADMIN_PASSWORD) "
+                + "and gateway.admin.password-hash (GATEWAY_ADMIN_PASSWORD_HASH)")
+        public boolean isExactlyOneSecretSet() {
+            return (password == null) != (passwordHash == null);
+        }
+
+        @AssertTrue(message = "must not be blank")
+        public boolean isPasswordNotBlank() {
+            return password == null || !password.isBlank();
+        }
 
         @Override
         public String toString() {

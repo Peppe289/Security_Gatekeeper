@@ -18,6 +18,7 @@ public final class TestProperties {
             new GatewayProperties.RateLimit(DEFAULT_BURST, DEFAULT_REFILL, 100_000, Duration.ofSeconds(60));
     public static final GatewayProperties.LoginThrottle LOGIN_THROTTLE =
             new GatewayProperties.LoginThrottle(5, Duration.ofSeconds(30));
+    public static final GatewayProperties.Admin ADMIN = new GatewayProperties.Admin("admin", "test-password", null);
     public static final GatewayProperties.Audit AUDIT = new GatewayProperties.Audit(50_000, 500,
             Duration.ofMillis(500), HMAC_KEY, List.of(), null, Duration.ofSeconds(60));
 
@@ -29,28 +30,32 @@ public final class TestProperties {
     }
 
     public static GatewayProperties withSeed(List<GatewayProperties.SeedRoute> seed) {
-        return build(seed, RATE_LIMIT, LOGIN_THROTTLE, AUDIT);
+        return build(seed, RATE_LIMIT, LOGIN_THROTTLE, AUDIT, ADMIN);
     }
 
     public static GatewayProperties with(GatewayProperties.RateLimit rateLimit) {
-        return build(List.of(), rateLimit, LOGIN_THROTTLE, AUDIT);
+        return build(List.of(), rateLimit, LOGIN_THROTTLE, AUDIT, ADMIN);
     }
 
     public static GatewayProperties with(GatewayProperties.LoginThrottle loginThrottle) {
-        return build(List.of(), RATE_LIMIT, loginThrottle, AUDIT);
+        return build(List.of(), RATE_LIMIT, loginThrottle, AUDIT, ADMIN);
     }
 
     public static GatewayProperties with(GatewayProperties.Audit audit) {
-        return build(List.of(), RATE_LIMIT, LOGIN_THROTTLE, audit);
+        return build(List.of(), RATE_LIMIT, LOGIN_THROTTLE, audit, ADMIN);
+    }
+
+    public static GatewayProperties with(GatewayProperties.Admin admin) {
+        return build(List.of(), RATE_LIMIT, LOGIN_THROTTLE, AUDIT, admin);
     }
 
     private static GatewayProperties build(List<GatewayProperties.SeedRoute> seed, GatewayProperties.RateLimit rateLimit,
                                            GatewayProperties.LoginThrottle loginThrottle,
-                                           GatewayProperties.Audit audit) {
+                                           GatewayProperties.Audit audit, GatewayProperties.Admin admin) {
         return new GatewayProperties(
                 "node-test",
                 "X-Api-Key",
-                new GatewayProperties.Admin("admin", null),
+                admin,
                 new GatewayProperties.Forwarder(Duration.ofSeconds(5), Duration.ofSeconds(60)),
                 new GatewayProperties.Routes(Duration.ofSeconds(10), seed),
                 rateLimit,

@@ -23,12 +23,12 @@ line whose branches were only partly taken as a *partial*, not as covered.
 
 ## Coverage analysis
 
-391 tests (unit + integration with Testcontainers):
+414 tests (unit + integration with Testcontainers):
 
 | Scope | Lines | Branches |
 |---|---|---|
 | `core` (gate 95%) | 99.1% | 100% |
-| Whole project (gate 85% / 80%) | **97.2%** (1,524 lines) | **92.8%** (657 branches) |
+| Whole project (gate 85% / 80%) | **97.2%** (1,529 lines) | **93.2%** (675 branches) |
 | Methods / instructions | 98.3% | 97.3% |
 
 By package, branches are where the gaps are:
@@ -40,14 +40,12 @@ By package, branches are where the gaps are:
 | `gateway` (servlet entry point) | 100% | 85.0% |
 | `route` | 97.9% | 86.1% |
 | `monitoring` | 96.8% | 88.4% (17 missed) |
-| `config` | 97.3% | 91.7% |
-| `core.*`, `gateway.filter`, `gateway.forward`, `audit`, `ratelimit` | 88.9–100% | 95–100% |
+| `core.*`, `config`, `gateway.filter`, `gateway.forward`, `audit`, `ratelimit` | 88.9–100% | 95–100% |
 
 **Lowest-covered classes**: `LoginController` (25% of branches: the "already logged in"
 redirect is never exercised), `RouteForm` (82.6% lines, 50% branches: setters bound only by
 the panel), `DashboardController` (89.2% / 57.1%: the `/_gatekeeper` redirect and some
-form-error paths), `SecurityConfig` (the pre-encoded `{bcrypt}` password branch),
-`JvmSystemProbe` (90.5% / 84.5%: platform-dependent branches, e.g. no `/proc/net/dev`).
+form-error paths), `JvmSystemProbe` (90.5% / 84.5%: platform-dependent branches, e.g. no `/proc/net/dev`).
 
 **Methods never executed**: `DashboardController.root`, `RouteForm.setBurstCapacity` /
 `setRefillPerSecond`, `RouteRepository.insertIfAbsent` (route seeding is unit-tested against a

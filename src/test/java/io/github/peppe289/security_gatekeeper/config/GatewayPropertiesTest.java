@@ -8,6 +8,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
- * The admin password is required: the gateway must not start (and generate one) without it.
+ * The admin needs exactly one secret, a clear-text password or a strong hash: the gateway must
+ * not start (and generate one) without it, and a password is never mistaken for a hash.
  * Intervals and timeouts must be at least 1 ms, so a wrong value stops the startup instead of
  * breaking the gateway at run time.
  */
@@ -26,21 +28,48 @@ class GatewayPropertiesTest {
 
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
+    private Set<String> violations(GatewayProperties.Admin admin) {
+        Set<String> paths = new HashSet<>();
+        validator.validate(admin).forEach(v -> paths.add(v.getPropertyPath().toString()));
+        return paths;
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = "   ")
-    void missingAdminPasswordIsInvalid(String password) {
-        Set<ConstraintViolation<GatewayProperties.Admin>> violations =
-                validator.validate(new GatewayProperties.Admin("admin", password));
-
-        assertEquals(1, violations.size());
-        assertEquals("password", violations.iterator().next().getPropertyPath().toString());
+    void withoutAnySecretTheAdminIsInvalid(String password) {
+        assertEquals(Set.of("exactlyOneSecretSet"), violations(new GatewayProperties.Admin("admin", password, "")));
     }
 
     @Test
-    void plainOrEncodedPasswordIsValid() {
-        assertTrue(validator.validate(new GatewayProperties.Admin("admin", "s3cret")).isEmpty());
-        assertTrue(validator.validate(new GatewayProperties.Admin("admin", "{bcrypt}$2a$10$abc")).isEmpty());
+    void blankPasswordIsInvalid() {
+        assertEquals(Set.of("passwordNotBlank"), violations(new GatewayProperties.Admin("admin", "   ", null)));
+    }
+
+    @Test
+    void bothSecretsTogetherAreInvalid() {
+        assertEquals(Set.of("exactlyOneSecretSet"),
+                violations(new GatewayProperties.Admin("admin", "s3cret", "{bcrypt}$2a$10$abc")));
+    }
+
+    /** A clear-text password is never mistaken for a hash, whatever it starts with. */
+    @ParameterizedTest
+    @ValueSource(strings = {"s3cret", "{noop}s3cret", "{bcrypt}not-a-hash", "{weird password"})
+    void anyClearTextPasswordIsValid(String password) {
+        assertTrue(violations(new GatewayProperties.Admin("admin", password, null)).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{bcrypt}$2a$10$abc", "{pbkdf2}abc", "{pbkdf2@SpringSecurity_v5_8}abc"})
+    void strongHashIsValid(String hash) {
+        assertTrue(violations(new GatewayProperties.Admin("admin", null, hash)).isEmpty());
+    }
+
+    /** Clear text in disguise, weak hashes, algorithms the classpath cannot check, or no id at all. */
+    @ParameterizedTest
+    @ValueSource(strings = {"{noop}s3cret", "{MD5}abc", "{SHA-256}abc", "{sha256}abc", "{argon2}abc", "{scrypt}abc",
+            "$2a$10$abc", "{bcrypt}", "s3cret"})
+    void otherHashesAreRefused(String hash) {
+        assertEquals(Set.of("passwordHash"), violations(new GatewayProperties.Admin("admin", null, hash)));
     }
 
     @ParameterizedTest
@@ -83,12 +112,21 @@ class GatewayPropertiesTest {
                         .rootCause().hasMessageContaining("forwarder.responseTimeout"));
     }
 
+    @Test
+    void gatewayDoesNotStartWithoutAnAdminSecret() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(PropertiesOnly.class)
+                .withPropertyValues("gateway.audit.hmac-key=" + "k".repeat(32))
+                .run(context -> assertThat(context).getFailure()
+                        .rootCause().hasMessageContaining("GATEWAY_ADMIN_PASSWORD_HASH"));
+    }
+
     @EnableConfigurationProperties(GatewayProperties.class)
     static class PropertiesOnly {
     }
 
     @Test
     void toStringNeverShowsThePassword() {
-        assertEquals("Admin[username=admin]", new GatewayProperties.Admin("admin", "s3cret").toString());
+        assertEquals("Admin[username=admin]", new GatewayProperties.Admin("admin", "s3cret", "").toString());
     }
 }

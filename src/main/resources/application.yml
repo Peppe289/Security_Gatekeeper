@@ -69,8 +69,11 @@ gateway:
   api-key-header: X-Api-Key
   admin:
     username: admin
-    # Required: the gateway does not start without it. Set GATEWAY_ADMIN_PASSWORD.
+    # Exactly one is required, or the gateway does not start:
+    # GATEWAY_ADMIN_PASSWORD, the password in clear (taken literally, even if it starts with "{"),
+    # or GATEWAY_ADMIN_PASSWORD_HASH, a {bcrypt} or {pbkdf2} hash.
     password: ${GATEWAY_ADMIN_PASSWORD:}
+    password-hash: ${GATEWAY_ADMIN_PASSWORD_HASH:}
   forwarder:
     connect-timeout: 5s
     response-timeout: 60s

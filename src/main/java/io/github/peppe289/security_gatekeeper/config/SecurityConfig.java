@@ -92,10 +92,11 @@ public class SecurityConfig {
 
     @Bean
     UserDetailsService adminUser(GatewayProperties properties, PasswordEncoder encoder) {
-        // Required (validated in GatewayProperties): never generated, so it never reaches the logs.
-        String password = properties.admin().password();
-        String encoded = password.startsWith("{") ? password : encoder.encode(password);
-        return new InMemoryUserDetailsManager(User.withUsername(properties.admin().username())
+        // Exactly one secret is set (validated in GatewayProperties): never generated, so it never
+        // reaches the logs. The clear-text password is always encoded, whatever it starts with.
+        GatewayProperties.Admin admin = properties.admin();
+        String encoded = admin.passwordHash() != null ? admin.passwordHash() : encoder.encode(admin.password());
+        return new InMemoryUserDetailsManager(User.withUsername(admin.username())
                 .password(encoded)
                 .roles("ADMIN")
                 .build());

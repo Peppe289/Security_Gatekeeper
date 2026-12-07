@@ -12,7 +12,10 @@ services:
       DATABASE_URL: jdbc:postgresql://db:5432/gatekeeper
       DATABASE_USERNAME: gatekeeper
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:?set GATEWAY_ADMIN_PASSWORD in .env}
+      # Exactly one of the two (checked by the gateway at startup): the password, or its
+      # {bcrypt}/{pbkdf2} hash.
+      GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:-}
+      GATEWAY_ADMIN_PASSWORD_HASH: ${GATEWAY_ADMIN_PASSWORD_HASH:-}
       GATEWAY_AUDIT_HMAC_KEY: ${GATEWAY_AUDIT_HMAC_KEY:?set GATEWAY_AUDIT_HMAC_KEY in .env}
       # Kept outside the database. In production, prefer storage the database host cannot write to.
       GATEWAY_AUDIT_ANCHOR_DIR: /var/lib/gatekeeper/anchors
