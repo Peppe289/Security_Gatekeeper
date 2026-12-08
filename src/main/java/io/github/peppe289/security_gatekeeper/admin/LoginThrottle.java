@@ -1,6 +1,7 @@
 package io.github.peppe289.security_gatekeeper.admin;
 
 import io.github.peppe289.security_gatekeeper.config.GatewayProperties;
+import io.github.peppe289.security_gatekeeper.core.ratelimit.ClientKey;
 import io.github.peppe289.security_gatekeeper.ratelimit.NanoClock;
 import io.github.peppe289.security_gatekeeper.ratelimit.RateLimiterService;
 import jakarta.servlet.FilterChain;
@@ -19,9 +20,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Brute-force protection for the admin login, built on the same token buckets
- * as the proxy (in a separate registry): every login attempt from an IP
- * consumes a token <em>before</em> the credentials are checked; when the bucket
- * is empty, attempts from that IP are redirected to {@code login?blocked} until
+ * as the proxy (in a separate registry): every login attempt from a client
+ * (an IPv4 address or an IPv6 /64, see {@link ClientKey}) consumes a token
+ * <em>before</em> the credentials are checked; when the bucket is empty,
+ * attempts from that client are redirected to {@code login?blocked} until
  * it refills. A successful login resets the bucket, so in effect only failures
  * count.
  *
@@ -48,12 +50,12 @@ public class LoginThrottle {
     }
 
     /**
-     * Takes one login attempt from {@code clientIp}'s budget.
+     * Takes one login attempt from the budget of {@code clientIp}'s client (its /64 for IPv6).
      *
      * @return {@code false} if the budget is used up: the attempt must not be processed
      */
     public boolean tryAttempt(String clientIp) {
-        return rateLimiter.tryAcquire(KEY_PREFIX + clientIp, maxFailures, nanosPerAttempt);
+        return rateLimiter.tryAcquire(key(clientIp), maxFailures, nanosPerAttempt);
     }
 
     /** The attempt already took its token in {@link #tryAttempt}: a failure only needs logging. */
@@ -69,8 +71,12 @@ public class LoginThrottle {
     public void onSuccess(AuthenticationSuccessEvent event) {
         String ip = clientIp(event.getAuthentication().getDetails());
         if (ip != null) {
-            rateLimiter.reset(KEY_PREFIX + ip);
+            rateLimiter.reset(key(ip));
         }
+    }
+
+    private static String key(String clientIp) {
+        return KEY_PREFIX + ClientKey.of(clientIp);
     }
 
     private static String clientIp(Object details) {

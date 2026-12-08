@@ -208,6 +208,11 @@ Please do not open a public issue. Report it privately as described in
 - One upstream per route: no load balancing or upstream health checks.
 - No WebSocket or other protocol upgrades: plain HTTP requests only.
 - Rate limits and statistics are per instance, not shared across nodes.
+- Rate limits count IPv4 addresses and IPv6 /64 prefixes: devices behind one NAT or one /64
+  share a budget. An attacker holding more than `gateway.rate-limit.max-tracked-clients`
+  (100,000) addresses or /64s, enough to fill the registry, can still lock new clients out
+  of a route or of the login while the attack lasts: the registry is fail-closed, so
+  brute-forcing the login does not get easier, but the administrator may have to wait.
 - The admin panel shares its origin (scheme, host and port) with the proxied routes. The
   session cookie is scoped to `/_gatekeeper` and never forwarded, but that does not isolate
   the panel in the browser: a script served by an upstream (a malicious or compromised

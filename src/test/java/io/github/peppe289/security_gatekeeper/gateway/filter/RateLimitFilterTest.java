@@ -15,6 +15,7 @@ import io.github.peppe289.security_gatekeeper.gateway.pipeline.GatewayFilterChai
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyExchange;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.ProxyOutcome;
 import io.github.peppe289.security_gatekeeper.ratelimit.RateLimiterService;
+import java.io.ByteArrayInputStream;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,6 +45,20 @@ class RateLimitFilterTest {
 
         assertSame(downstream, filter.filter(exchange, chain));
         verify(rateLimiter).tryAcquire(RateLimiterService.routeKey("svc", Exchanges.CLIENT_IP), 20, 250_000_000L);
+    }
+
+    /** Otherwise one IPv6 host would get a new budget per address of its /64. */
+    @Test
+    void anIpv6ClientIsCountedByItsSlash64() {
+        RoutePolicy route = Exchanges.route("svc", true, null, 20, 4);
+        ProxyExchange exchange = new ProxyExchange("GET", "/svc/api", null, Map.of(),
+                new ByteArrayInputStream(new byte[0]), 0, "2001:db8:0:1:aaaa:bbbb:cccc:dddd", "http");
+        exchange.resolveRoute("svc", route, "/api");
+        when(rateLimiter.tryAcquire(anyString(), anyLong(), anyLong())).thenReturn(true);
+
+        filter.filter(exchange, chain);
+
+        verify(rateLimiter).tryAcquire(RateLimiterService.routeKey("svc", "2001:db8:0:1::/64"), 20, 250_000_000L);
     }
 
     @Test

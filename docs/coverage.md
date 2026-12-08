@@ -23,12 +23,12 @@ line whose branches were only partly taken as a *partial*, not as covered.
 
 ## Coverage analysis
 
-420 tests (unit + integration with Testcontainers):
+440 tests (unit + integration with Testcontainers):
 
 | Scope | Lines | Branches |
 |---|---|---|
 | `core` (gate 95%) | 99.1% | 100% |
-| Whole project (gate 85% / 80%) | **97.2%** (1,562 lines) | **93.3%** (671 branches) |
+| Whole project (gate 85% / 80%) | **97.3%** (1,578 lines) | **93.4%** (677 branches) |
 | Methods / instructions | 98.3% | 97.4% |
 
 By package, branches are where the gaps are:

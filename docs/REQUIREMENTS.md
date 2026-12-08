@@ -20,7 +20,7 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
 | F2 | Route management | Create, enable/disable and delete routes from the panel; stored in PostgreSQL |
 | F3 | Feature toggle | A disabled route answers 503 without contacting the upstream |
 | F4 | Per-route API keys | Optional protection with a key in the `X-Api-Key` header; keys can be rotated and removed |
-| F5 | Rate limiting | Token bucket per (route, client IP) pair, with configurable burst and refill rate |
+| F5 | Rate limiting | Token bucket per (route, client) pair, with configurable burst and refill rate; a client is an IPv4 address or an IPv6 /64 |
 | F6 | Streaming forwarding | Bodies streamed in both directions; header rewriting per RFC 9110 |
 | F7 | Standard errors | Rejections returned as `application/problem+json` (RFC 9457) |
 | F8 | Authenticated audit log | Every request recorded asynchronously in a hash chain signed with HMAC-SHA256 |
@@ -90,8 +90,10 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
 
 ### 2.4 Rate limiting
 
-- **FR-20** Each (route, client IP) pair has a token bucket whose capacity is the route's
-  burst and whose refill rate is the route's requests per second.
+- **FR-20** Each (route, client) pair has a token bucket whose capacity is the route's
+  burst and whose refill rate is the route's requests per second. A client is its IPv4
+  address or, for IPv6, its /64 prefix: an IPv6 host can use any address of its /64, so
+  counting single addresses would give it a new budget per request.
 - **FR-21** The rate limit is applied after the access checks, so rejected requests do not
   consume legitimate clients' budget.
 - **FR-22** When the limit is exceeded the gateway answers **429** with a `Retry-After`
@@ -180,7 +182,8 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
   (Post/Redirect/Get), with an outcome message.
 - **FR-48** Destructive actions must ask for confirmation.
 - **FR-49** Times must be shown in the browser's time zone.
-- **FR-50** After 5 failed logins (default) from the same IP, further attempts are blocked:
+- **FR-50** After 5 failed logins (default) from the same client (IPv4 address or IPv6 /64,
+  as in FR-20), further attempts are blocked:
   one attempt is regained every 30 s. A successful login resets the counter. The limit
   must also hold for attempts sent at the same time.
 - **FR-51** The administrator must be able to log out. Only one active session per user is
@@ -280,7 +283,8 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
 - **NFR-22** After an audit sequence collision (batch already committed, or another instance
   using the same `node-id`), the writer must resynchronize on its own without losing events.
 - **NFR-23** Rate-limiter memory must stay bounded (100,000 clients by default). Beyond the
-  limit new clients are rejected (fail-closed). Inline cleanup runs at most once per second.
+  limit new clients are rejected (fail-closed), on the proxy and on the login alike: a new
+  client gets in once idle buckets are freed. Inline cleanup runs at most once per second.
 - **NFR-24** Upstream timeouts must be configurable (defaults: connect 5 s, response 60 s).
 - **NFR-25** Shutdown must be graceful. The container must expose a `HEALTHCHECK`.
 

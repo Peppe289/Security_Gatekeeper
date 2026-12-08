@@ -1,5 +1,6 @@
 package io.github.peppe289.security_gatekeeper.gateway.filter;
 
+import io.github.peppe289.security_gatekeeper.core.ratelimit.ClientKey;
 import io.github.peppe289.security_gatekeeper.core.routing.AccessDecision;
 import io.github.peppe289.security_gatekeeper.core.routing.RoutePolicy;
 import io.github.peppe289.security_gatekeeper.gateway.pipeline.FilterOrder;
@@ -12,7 +13,8 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Token bucket per (route, client IP). Runs after authentication checks so
+ * Token bucket per (route, client), the client being an IPv4 address or an IPv6 /64
+ * (see {@link ClientKey}). Runs after authentication checks so
  * that rejected requests do not consume the legitimate client's budget.
  */
 @Component
@@ -30,7 +32,7 @@ public class RateLimitFilter implements GatewayFilter {
     @Override
     public ProxyOutcome filter(ProxyExchange exchange, GatewayFilterChain chain) {
         RoutePolicy route = exchange.route();
-        String key = RateLimiterService.routeKey(route.getPrefix(), exchange.clientIp());
+        String key = RateLimiterService.routeKey(route.getPrefix(), ClientKey.of(exchange.clientIp()));
         if (rateLimiter.tryAcquire(key, route.getBurstCapacity(), route.nanosPerToken())) {
             return chain.proceed(exchange);
         }

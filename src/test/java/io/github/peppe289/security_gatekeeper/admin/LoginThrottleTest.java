@@ -76,6 +76,18 @@ class LoginThrottleTest {
         }
 
         /** The bug this design fixes: failures counted afterwards let a parallel burst through. */
+        /** An IPv6 host can pick any address of its /64: they all draw on one budget. */
+        @Test
+        void addressesOfOneIpv6Slash64ShareTheBudget() {
+            exhaust("2001:db8:0:1::a");
+
+            assertFalse(throttle.tryAttempt("2001:db8:0:1:ffff:ffff:ffff:ffff"));
+            assertTrue(throttle.tryAttempt("2001:db8:0:2::a"), "another /64 is another client");
+
+            throttle.onSuccess(new AuthenticationSuccessEvent(attempt("2001:db8:0:1::b")));
+            assertTrue(throttle.tryAttempt("2001:db8:0:1::a"), "a login from the /64 restores its budget");
+        }
+
         @Test
         void simultaneousAttemptsCannotExceedTheBudget() throws Exception {
             int attempts = 50;
