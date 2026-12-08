@@ -2,15 +2,15 @@
 
 ## Verification setup
 
-- **Scope**: the `core` package, pure Java with no framework or I/O (token bucket, route
-  policy, audit chain, SHA-256). Controllers and Spring wiring are left out, as the lab
+- **Scope**: the `core` package, pure Java with no framework or I/O (token bucket, client
+  key, route policy, audit chain, SHA-256). Controllers and Spring wiring are left out, as the lab
   advises.
 - **OpenJML 21.0.29** (bundles a JDK 21 and the Z3 prover). `core` stays within Java 21
   language features and is checked without `--release`: OpenJML ships JML specs only for its
   own JDK. `src/main/jml` holds corrected specifications of JDK classes (`--specs-path`).
 - **CI** (`.github/workflows/openjml.yml`, on every change to `core`, its tests or the specs),
   all blocking: `openjml -check` (type check), `openjml -esc` (static), and a RAC job:
-  `openjml -rac -d target/rac`, then `mvn -Prac test` runs the 121 `core` unit tests on the
+  `openjml -rac -d target/rac`, then `mvn -Prac test` runs the 139 `core` unit tests on the
   instrumented classes instead of `target/classes`.
 
 ## Specifications added
@@ -24,8 +24,9 @@
 | `AuditChainVerifier` | 3 | 4 | 6 | 1 | 3 |
 | `PolicyEvaluator` | – | 2 | 6 | – | 3 |
 | `Sha256` | – | 1 | 3 | – | 3 |
+| `ClientKey` | – | 1 | 1 | – | 1 |
 
-18 invariants, 45 preconditions, 73 postconditions, plus loop invariants and variants
+18 invariants, 46 preconditions, 74 postconditions, plus loop invariants and variants
 (`maintaining`/`decreasing`) in `isValidPrefix` and `isHexDigest`. Examples: the bucket
 always holds `0 <= tokens <= capacity`; `checkApiKey` returns only `ALLOW`, `API_KEY_MISSING`
 or `API_KEY_INVALID`; invalid route arguments are an `exceptional_behavior` with
@@ -33,8 +34,9 @@ or `API_KEY_INVALID`; invalid route arguments are an `exceptional_behavior` with
 
 ## ESC results
 
-**56 methods proved, 0 warnings; 6 excluded with `skipesc`**, each with its reason in the
+**57 methods proved, 0 warnings; 7 excluded with `skipesc`**, each with its reason in the
 source: bodies built on JDK classes without usable specs (`MessageDigest` in `Sha256.hex`,
+`InetAddress` and `Pattern` in `ClientKey.of`,
 `StringBuilder` in `AuditRecord.computeHash`/`field`, `java.net.URI` in
 `RoutePolicy.isValidTargetUrl`), a validation helper whose consecutive calls the prover
 cannot relate, and `toString`. Their contracts are still used to verify the callers.
@@ -62,10 +64,10 @@ message and fails on any other violation.
 
 ## Verification success
 
-- **Statically verified**: all specifications of the 56 proved methods (constructors
+- **Statically verified**: all specifications of the 57 proved methods (constructors
   included, on normal termination).
-- **Checked at run time**: every specification exercised by the 121 `core` tests, including
-  the 6 `skipesc` methods, with **no violation** besides the analysed constructor case.
+- **Checked at run time**: every specification exercised by the 139 `core` tests, including
+  the 7 `skipesc` methods, with **no violation** besides the analysed constructor case.
 - **Failed and fixed**: one specification, our own `URI` constructor contract.
 
 ## Lessons learned

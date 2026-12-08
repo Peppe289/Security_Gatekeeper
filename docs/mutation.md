@@ -23,7 +23,8 @@ out: they would start PostgreSQL for every one of the ~1,000 mutants.
 
 ## Mutation analysis
 
-**Gate (`core`)**: 278 mutants, **278 killed (100%)**, line coverage 97%. Too clean to learn
+**Gate (`core`)**: 278 mutants, **277 killed (99.6%)**, line coverage 97%; the survivor is
+equivalent (the IPv4 shortcut in `ClientKey`, below). Too clean to learn
 from, hence the whole-project campaign:
 
 | Whole project | Before | After new tests |
@@ -52,7 +53,10 @@ from, hence the whole-project campaign:
    - PiTest removes the comparison but keeps the `compareAndSet` call in `RateLimiterService`,
      so the side effect is unchanged;
    - boundary on `clip` (a string of exactly the maximum length is returned unchanged either
-     way), `slash < 0` → `<= 0` (unreachable), double-checked locking in `DashboardService`.
+     way), `slash < 0` → `<= 0` (unreachable), double-checked locking in `DashboardService`;
+   - removing the IPv4 shortcut in `ClientKey.of` (`indexOf(':') < 0`): an IPv4 address in
+     brackets is rejected as an IPv6 literal and returned unchanged anyway. The shortcut only
+     saves an exception per IPv4 request.
 3. **Logging-only branches**: `if (evicted) log.warn(...)`, the "seeded route" log line.
    Nothing observable changes.
 4. **Timing and threads** (weak vs strong mutation): removing `Thread.sleep` in the retry loop,

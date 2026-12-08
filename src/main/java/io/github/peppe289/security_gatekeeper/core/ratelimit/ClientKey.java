@@ -2,6 +2,7 @@ package io.github.peppe289.security_gatekeeper.core.ratelimit;
 
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.regex.Pattern;
 
 /**
@@ -28,15 +29,25 @@ public final class ClientKey {
      *         prefix for IPv6 (e.g. {@code 2001:db8:0:1::/64}), and anything that is not an IP
      *         literal unchanged
      */
+    /*@ public normal_behavior
+      @   requires address != null;
+      @   ensures \result != null;
+      @ pure
+      @*/
+    //@ skipesc // body relies on InetAddress, Pattern and StringBuilder, which have no usable JML specification; covered by ClientKeyTest
     public static String of(String address) {
         if (address.indexOf(':') < 0) {
-            // IPv4, or not an IP: kept as written (no parsing, so 127.1 is not turned into 127.0.0.1)
+            // IPv4, or not an IP: kept as written. Only a shortcut, the hot path being IPv4:
+            // parsing would reject it below too, at the cost of an exception per request.
             return address;
         }
         InetAddress parsed;
         try {
-            parsed = InetAddress.ofLiteral(ZONE.matcher(address).replaceFirst("")); // never a DNS lookup
-        } catch (IllegalArgumentException e) {
+            // In brackets the name can only be an IPv6 literal: it is parsed, never looked up in
+            // the DNS. (InetAddress.ofLiteral would say so directly, but it needs Java 22 and
+            // OpenJML compiles core with Java 21.)
+            parsed = InetAddress.getByName("[" + ZONE.matcher(address).replaceFirst("") + "]");
+        } catch (UnknownHostException e) {
             return address;
         }
         if (parsed instanceof Inet4Address v4) {
