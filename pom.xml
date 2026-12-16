@@ -42,6 +42,10 @@
              vulnerabilities reported by Snyk (SNYK-JAVA-ORGPOSTGRESQL-2291*, -2292*, -2294*,
              -2295*). Remove once Spring Boot manages 42.7.15 or later. -->
         <postgresql.version>42.7.15</postgresql.version>
+        <!-- Security fix: 3.1.8, managed by Spring Boot 4.2.0 and pulled in by Flyway, has a High
+             vulnerability reported by Snyk (SNYK-JAVA-TOOLSJACKSONCORE-24426172). Remove once
+             Spring Boot manages 3.1.10 or later. -->
+        <jackson-bom.version>3.1.10</jackson-bom.version>
         <!-- Set by JaCoCo's prepare-agent; empty when it does not run -->
         <argLine></argLine>
     </properties>
