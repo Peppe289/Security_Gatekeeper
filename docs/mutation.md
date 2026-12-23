@@ -2,7 +2,7 @@
 
 ## Mutation testing configuration
 
-PiTest 1.30.2 with `pitest-junit5-plugin` 1.2.3 (`pom.xml`):
+PiTest 1.31.0 (figures from 1.30.2) with `pitest-junit5-plugin` 1.2.3 (`pom.xml`):
 
 | Setting | Value |
 |---|---|

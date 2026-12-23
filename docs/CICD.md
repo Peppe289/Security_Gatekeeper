@@ -58,7 +58,7 @@ commit CI tested (`head_sha`) for amd64 and arm64 and pushes it to Docker Hub as
 | **Immutable artifacts**: images tagged with the commit SHA, built once from the tested commit | what was tested is exactly what is published |
 | **Dependabot** (Maven, Docker, Actions) | updates arrive as pull requests and go through the same pipeline |
 
-Known limits: actions are pinned to major versions (Snyk to a commit SHA), base images to
+Known limits: GitHub's actions are pinned to majors, the others to SHAs, base images to
 tags rather than digests, and `ubuntu-latest` moves over time. Dependabot keeps these
 current, at the cost of bit-for-bit reproducibility.
 
