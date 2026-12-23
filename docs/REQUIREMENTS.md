@@ -299,8 +299,9 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
 ### 3.5 Configurability
 
 - **NFR-28** Every setting must be overridable through environment variables and, except
-  the audit HMAC key, have a safe default. Without that key the application does not start,
-  rather than writing an unauthenticated audit log.
+  the audit HMAC key and the admin secret (FR-45), have a safe default. Without either of
+  them the application does not start, rather than writing an unauthenticated audit log or
+  inventing a password.
 - **NFR-29** Configuration must be typed and validated at startup: an invalid value
   prevents the application from starting. This includes intervals and timeouts, which must
   be at least 1 ms (the dashboard's cache and cooldown may be 0, which disables them).
@@ -317,16 +318,16 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
   upstream.
 - **NFR-34** JMH benchmarks of the rate limiter, runnable on demand.
 - **NFR-35** Automated security checks: secret scanning (GitGuardian), dependency and image
-  scanning (Snyk), static analysis (SonarQube Cloud) and weekly Dependabot updates.
+  scanning (Snyk), static analysis (CodeQL, SonarQube Cloud) and weekly Dependabot updates.
 - **NFR-36** The database schema must be versioned with Flyway.
 
 ### 3.7 Portability and delivery
 
 - **NFR-37** Runtime: Java 25 and PostgreSQL 18.
-- **NFR-38** Layered multi-stage Docker image, with multi-architecture releases (amd64 and
-  arm64) published to GHCR for every `v*` tag.
-- **NFR-39** A local stack that starts with `docker compose up` (gateway, database and a
-  sample service).
+- **NFR-38** Layered multi-stage Docker image, with multi-architecture builds (amd64 and
+  arm64) published to Docker Hub from every green build of `master` and to GHCR for every
+  `v*` tag.
+- **NFR-39** A local stack that starts with `docker compose up` (gateway and database).
 
 ### 3.8 Usability
 
@@ -349,6 +350,15 @@ https://<domain>/myservice/api/x   ──▶   http://internal-service:8080/api/
   deletions from the end of a chain, unless someone compares the logged anchors by hand.
 - Removing the oldest records looks the same as retention. A node whose records were all
   purged on purpose fails verification until its anchor file is removed too.
+- A forwarded request reaches the audit log only when its response ends: if the process dies
+  before then (crash, `kill -9`, out of memory) it is never recorded.
+- `ALLOW` means the whole body was handed to the network: a client that drops off while the
+  last bytes are still in transit is not seen.
+- The admin panel shares its origin with the proxied routes: a script served by a malicious
+  or compromised upstream can use the panel while an administrator is logged in. Only trusted
+  upstreams should be routed.
+- An attacker holding enough addresses or /64s to fill the rate-limiter registry can lock new
+  clients out of a route or of the login while the attack lasts (fail-closed, NFR-23).
 - No WebSocket or other protocol upgrades: plain HTTP requests only.
 - Rate limits and statistics are per instance, not shared across nodes.
 - A single administrator account, with no multiple roles.
