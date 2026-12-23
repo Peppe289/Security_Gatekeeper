@@ -3,6 +3,7 @@
 [![CI](https://github.com/Peppe289/Security_Gatekeeper/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Peppe289/Security_Gatekeeper/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/Peppe289/Security_Gatekeeper/branch/master/graph/badge.svg)](https://codecov.io/gh/Peppe289/Security_Gatekeeper)
 [![Mutation](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Peppe289/Security_Gatekeeper/badges/mutation.json)](https://github.com/Peppe289/Security_Gatekeeper/actions/workflows/ci.yml)
+[![Docker Hub](https://img.shields.io/docker/v/peppe289/security_gatekeeper?sort=date&logo=docker&label=docker%20hub)](https://hub.docker.com/r/peppe289/security_gatekeeper)
 
 A containerized HTTP reverse proxy that exposes internal services on a public domain.
 It comes with a web admin panel, per-route rate limiting, optional API keys and a
