@@ -41,7 +41,7 @@ Tests are derived both from the **specification** (black-box) and from the **cod
   refill at `period − 1` and `period` nanoseconds, and the login throttle one failure short
   of the limit.
 - **Branch coverage** guides the rest: JaCoCo shows 99.1% lines and 100% branches on
-  `core`, 96.8% / 92.6% on the whole project. Coverage is an indicator, not the goal.
+  `core`, 97.3% / 93.4% on the whole project. Coverage is an indicator, not the goal.
 - `@ParameterizedTest` keeps boundary tables readable; `@Nested` groups tests by behaviour.
 
 ## Mocking strategy
@@ -61,7 +61,7 @@ instead of sleeping. This improves *controllability*. Mocked collaborators impro
 - **Repeatable**: no `Thread.sleep` in assertions. Fake clocks make time deterministic, and
   asynchronous effects are awaited with `verify(mock, timeout(...))` or by polling a
   condition. The async tests were run five times in a row with no failure.
-- **Self-validating**: every test asserts its outcome; nothing needs manual inspection.
+- **Self-validating**: every test asserts its outcome.
 - **Thorough**: error paths are tested as much as the happy path: database down, queue
   full, sequence collisions, forged or missing signatures, truncated chains, spoofed
   forwarding headers, cookies injected by an upstream.
@@ -86,4 +86,4 @@ coverage drops. Mutation testing with PiTest runs in a separate job (see
 ## Known warnings
 
 None from the compiler or the tests. On JDK 26+ the JVM warns that Spring mutates a final
-field reflectively (JEP 500): it comes from the framework.
+field reflectively (JEP 500).
