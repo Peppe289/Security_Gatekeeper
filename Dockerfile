@@ -14,6 +14,9 @@ RUN ./mvnw -B -q -Dmaven.test.skip=true package \
 
 # ---- runtime -----------------------------------------------------------------------
 FROM eclipse-temurin:25-jre-alpine
+# Security fix: the base image still ships busybox 1.37.0-r31, which has a High vulnerability
+# reported by Snyk (SNYK-ALPINE324-BUSYBOX-24543483). Remove once it includes 1.37.0-r35 or later.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 RUN addgroup -S gatekeeper && adduser -S -G gatekeeper -H gatekeeper \
  && mkdir -p /var/lib/gatekeeper/anchors && chown -R gatekeeper:gatekeeper /var/lib/gatekeeper
 WORKDIR /app
