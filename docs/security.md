@@ -22,7 +22,7 @@ and software composition analysis of the dependencies, each with a quality gate.
 - Secrets never live in files: `.env` is git- and docker-ignored; compose reads
   `${VAR:?…}` and refuses to start without them, CI secrets are repository secrets.
 - No custom pattern yet. Candidate: the gateway's own API keys (`gk_` + 43 base64url
-  characters), so a leaked route key would be caught too.
+  characters).
 - GitGuardian scans the pipeline as a second layer (`security.yml`, Lab 8).
 
 ## 3. Dependabot configuration

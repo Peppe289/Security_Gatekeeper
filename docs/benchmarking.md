@@ -19,7 +19,7 @@ or **audit event**, so their cost multiplies with traffic:
 thread. Run with `./mvnw -Pbenchmark -DskipTests verify`.
 
 **Environment matters.** On a desktop PC errors were 80–160% of the score: iterations 2–7×
-slower (background processes), a fork still speeding up while measured (JIT warm-up too short). All figures come from a dedicated machine: AMD Ryzen 5
+slower, a fork still speeding up while measured (JIT warm-up too short). All figures come from a dedicated machine: AMD Ryzen 5
 3600, Arch Linux, OpenJDK 27, CPU governor `performance`, idle. Errors drop to 0.4–7%; scores are
 `mean ± 99.9% confidence interval`. Raw JMH output: [`benchmarks/`](benchmarks/).
 
@@ -72,7 +72,7 @@ comparison), into `*_JU5Benchmark` next to the tests.
   parameter name in an unrelated test (fixed by feeding it only these tests).
 - **Review**: the generated benchmarks cost **336–357 µs**, almost all JUnit discovery and
   reflection. Refined `direct_*` versions call the test on an instance created once: **21 ns to
-  4.8 µs**. Unreviewed, the conversion measured JUnit, not our code.
+  4.8 µs**.
 
 ## Warm-up with AMBER
 

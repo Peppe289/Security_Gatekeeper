@@ -52,7 +52,7 @@ commit CI tested (`head_sha`) for amd64 and arm64 and pushes it to Docker Hub as
 | **Maven Wrapper** (`mvnw`, Maven version pinned in `.mvn/wrapper`) | same Maven everywhere, nothing to install |
 | **JDK 25** pinned in `pom.xml` (`java.version`), the workflows and the Docker images | same compiler and runtime in CI, locally and in the container |
 | **Dependency versions** managed by the Spring Boot parent; test stack and plugins pinned explicitly; no version ranges | the dependency tree changes only through a commit |
-| **Ephemeral runners** (`ubuntu-latest`) | every run starts clean: no state left by earlier builds ("works on my machine") |
+| **Ephemeral runners** (`ubuntu-latest`) | every run starts clean: no state left by earlier builds |
 | **Testcontainers** with `postgres:18-alpine`, the same image as production | integration tests run against the real database, not an in-memory substitute |
 | **Docker build** runs the same wrapper inside a pinned JDK image | the published jar does not depend on the runner |
 | **Immutable artifacts**: images tagged with the commit SHA, built once from the tested commit | what was tested is exactly what is published |
@@ -81,10 +81,9 @@ current, at the cost of bit-for-bit reproducibility.
   code, master only) `contents: write`.
 - **Secrets** (Docker Hub, scanners) live in encrypted repository secrets, never in files.
   Pull requests from forks receive no secrets, and the jobs that need them are skipped.
-- **Concurrency**: a newer push cancels the older run on the same ref, saving minutes and
-  avoiding outdated results.
+- **Concurrency**: a newer push cancels the older run on the same ref.
 
 ## Result
 
-The latest CI runs on `master` are all green. Every published image corresponds to a commit
-that passed tests, coverage, mutation testing and the image build.
+Every published image corresponds to a commit that passed tests, coverage, mutation testing
+and the image build.
